@@ -683,7 +683,7 @@ $('modal').addEventListener('click',e=>{if(e.target===$('modal')&&st&&st.briefed
 
 /* ================= boot ================= */
 $('bat').innerHTML='<i></i>'.repeat(20);
-$('mLeg').innerHTML=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.label.replace(' signal','')} ${s.range}</span>`).join('');
+$('mLeg').innerHTML=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.k==='none'?'No signal':s.label.replace(' signal','')} ${s.range}</span>`).join('');
 function boot(data){
  requestAnimationFrame(frame);
  setTimeout(()=>{
