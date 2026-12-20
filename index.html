@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lost Rover</title>
-<meta name="claude:search" content="Lost Rover is a pixel-art deduction game set on the real Moon. You steer an orbiting satellite whose camera sees one small circle at a time, time-warp around the Moon to each spot you pick, and use signal-strength rings and rover tracks to find a silent rover before its battery runs out. Daily puzzle and practice modes, similar to geography guessing games like Farflung and Wordle-style deduction.">
+<meta name="claude:search" content="Lost Rover is a pixel-art deduction game set on the real Moon. You fly an orbiter, choose instruments (radio, thermal, radar, hi-res camera), plan orbit plane changes with limited fuel, work around a fixed day/night line, and pick a silent rover out of boulders and decoys in a close-up image before its battery runs out. Daily puzzle, practice and hard modes, similar to Farflung and Wordle-style deduction.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -25,19 +25,22 @@ nav{display:flex;flex-wrap:wrap;gap:8px}
 button{font-size:13px;min-height:44px;padding:8px 16px;border:0;cursor:pointer;color:#1a1016;background:var(--hot);box-shadow:inset -4px -4px 0 #b8432c,inset 4px 4px 0 #ff9a80}
 button:active{box-shadow:inset 4px 4px 0 #b8432c}
 button:disabled,button.ghost:disabled{background:#4a4458;color:#8d859a;box-shadow:inset -4px -4px 0 #2f2a3b;cursor:not-allowed}
-button.ghost,.tab{background:var(--panel);color:var(--ink);box-shadow:inset -4px -4px 0 #0e0d13,inset 4px 4px 0 #4a4560}
-.tab.on{background:var(--ink);color:#1a1016;box-shadow:inset -4px -4px 0 #a79f97}
+button.ghost,.tab,.chip{background:var(--panel);color:var(--ink);box-shadow:inset -4px -4px 0 #0e0d13,inset 4px 4px 0 #4a4560}
+.tab.on,.chip.on{background:var(--ink);color:#1a1016;box-shadow:inset -4px -4px 0 #a79f97}
+.chip{min-height:36px;padding:6px 10px;font-size:11px}
+.chip small{font:15px VT323,monospace;opacity:.75;margin-left:4px}
 button:focus-visible,input:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
-.hud{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px 18px;align-items:end;margin-bottom:14px}
+.hud{display:grid;grid-template-columns:2fr 2fr 1fr 1fr;gap:10px 18px;align-items:end;margin-bottom:14px}
 .hud b{font:400 26px/1 VT323,monospace;display:block}
 .lab{font-size:11px;color:var(--dim);display:block;margin-bottom:4px}
 .batrow{display:flex;align-items:center;gap:10px}
+.batrow b{min-width:52px}
 .bat{display:flex;gap:2px;flex:1;padding:3px;background:#0b0a10;box-shadow:0 0 0 2px var(--edge)}
 .bat i{flex:1;height:16px;background:#2a2633}
 .game{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
 .view{position:relative;padding:0;overflow:hidden;background:#07060b}
 canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation}
-#gv{aspect-ratio:8/5;cursor:crosshair}
+#gv,#hr{aspect-ratio:8/5;cursor:crosshair}
 .tag{position:absolute;font-size:11px;padding:4px 8px;background:#07060bcc;color:var(--cone)}
 #warp{top:10px;left:10px;color:#1a1016;background:var(--cone);animation:blink .6s steps(2) infinite}
 #locTag{bottom:10px;left:10px;color:var(--ink)}
@@ -55,9 +58,14 @@ ul,ol{margin:0;padding:0;list-style:none}
 #log small{display:block;color:var(--dim);font-size:16px}
 .stage{position:relative}
 .ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 12px;border-top:4px solid var(--edge)}
-.ctrl #info{margin:0;flex:1 1 300px}
+.ctrl #info{margin:0;flex:1 1 100%}
 .ctrl #info:empty{display:none}
-.ctrl .legend{margin:0;flex:1 1 100%;font-size:17px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 auto}
+.tools .lab{margin:0 4px 0 0}
+.route[hidden]{display:none}
+.route{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctrl .legend{margin:0;flex:1 1 100%;font-size:17px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.ctrl .legend p{grid-column:1/-1;margin:0;color:var(--dim)}
 .mini{position:absolute;right:10px;bottom:10px;width:34%;background:#07060b;box-shadow:0 0 0 2px var(--edge),0 0 0 5px #07060b;cursor:zoom-in;z-index:2}
 .mini #mp{cursor:zoom-in}
 .mtag{position:absolute;left:0;bottom:0;font:10px Silkscreen,monospace;padding:3px 6px;background:#07060bcc;color:var(--cone);pointer-events:none}
@@ -69,28 +77,33 @@ ul,ol{margin:0;padding:0;list-style:none}
 .mhead h3{margin:0 auto 0 0}
 .mhead button{min-height:36px;padding:6px 12px;font-size:11px}
 @media(max-width:600px){.mini{width:42%}.mini.open{left:4px;right:4px;top:4px;padding:6px}.mhead h3{display:none}}
+.hires{position:absolute;inset:0;z-index:4;background:#07060b}
+.hires[hidden]{display:none}
+#hrTag{top:10px;left:10px}
+.hrbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+.hrbar>*{pointer-events:auto}
+#hrTxt{background:#07060bdd;padding:4px 8px;font-size:18px;max-width:70%}
 .legend i{width:14px;height:14px;box-shadow:0 0 0 2px #07060b}
-.maphead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-bottom:8px}
-.maphead h3{margin:0;margin-right:auto}
-.maphead{margin-bottom:6px}
 label{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
 #mp{aspect-ratio:2/1;cursor:crosshair}
 #info b{color:var(--cone);font-weight:400}
+#info em{color:var(--hot);font-style:normal}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .modal{position:fixed;inset:0;background:#07060bd9;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
 .modal[hidden]{display:none}
-.card{max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+.card{max-width:600px;width:100%;max-height:92vh;overflow:auto;padding:22px}
 .card p{margin:0 0 12px}
 .card ul{margin:0 0 14px}
 .card li{padding:3px 0 3px 18px;position:relative}
 .card li::before{content:"";position:absolute;left:2px;top:9px;width:8px;height:8px;background:var(--hot)}
-.card pre{font:20px/1.2 VT323,monospace;background:#0b0a10;padding:10px;margin:0 0 14px;white-space:pre-wrap}
+.card pre{font:20px/1.2 VT323,monospace;background:#0b0a10;padding:10px;margin:0 0 14px;white-space:pre-wrap;color:#b8f5c8}
+.card pre#share{color:var(--ink)}
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px;margin:0 0 14px;font-size:18px}
 .legend span{display:flex;gap:8px;align-items:center}
 .loading[hidden],.tag[hidden]{display:none}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:13px Silkscreen,monospace;color:var(--dim)}
-@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.feed{grid-row:span 2}.hud{grid-template-columns:1fr 1fr}.hud>div:first-child{grid-column:1/-1}}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.feed{grid-row:span 2}.hud{grid-template-columns:1fr 1fr}.hud>div:nth-child(-n+2){grid-column:1/-1}}
 @media(max-width:480px){.side{grid-template-columns:minmax(0,1fr)}.feed{grid-row:auto}}
 </style>
 </head>
@@ -105,13 +118,13 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
       <button class="tab" id="bHelp">How to play</button>
     </nav>
   </div>
-  <p class="sub">A rover has gone silent somewhere on the real Moon. Steer the orbiter, scan, and find it before the battery dies.</p>
+  <p class="sub">A rover has gone silent somewhere on the real Moon. Pick your instruments, plan your orbit, and spot it before its battery dies.</p>
 
   <section class="hud px">
     <div><span class="lab">Rover battery</span><div class="batrow"><div class="bat" id="bat"></div><b id="batT">100%</b></div></div>
+    <div><span class="lab">Orbiter fuel</span><div class="batrow"><div class="bat" id="fuel"></div><b id="fuelT">100%</b></div></div>
     <div><span class="lab">Mission clock</span><b id="clock">T+0:00</b></div>
     <div><span class="lab">Scans</span><b id="nScan">0</b></div>
-    <div><span class="lab">Area left</span><b id="area">100%</b></div>
   </section>
 
   <div class="game">
@@ -124,18 +137,30 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
         <div class="tag" id="locTag"></div>
         <div class="mini" id="mini">
           <div class="mhead">
-            <h3>Lunar map: near side centre, far side at the edges</h3>
+            <h3>Lunar map: near side centre, far side at the edges. Dotted band = what you can see without burning fuel</h3>
             <label><input type="checkbox" id="tLab" checked> Labels</label>
-            <label><input type="checkbox" id="tShade" checked> Shade ruled-out</label>
             <button id="mClose" class="ghost">Back to orbit</button>
           </div>
           <canvas id="mp" width="360" height="180" aria-label="Map of the whole Moon. Click to open, then click to choose a scan target."></canvas>
           <span class="mtag" id="mTag">Map · click to open</span>
         </div>
+        <div class="hires" id="hires" hidden>
+          <canvas id="hr" width="256" height="160" aria-label="Hi-res close-up of the 90 km scan circle. Click the rover."></canvas>
+          <div class="tag" id="hrTag">HI-RES</div>
+          <div class="hrbar"><span id="hrTxt"></span><button id="hrClose" class="ghost">Back to orbit</button></div>
+        </div>
       </div>
       <div class="ctrl">
         <p id="info">Pick a spot on the globe or open the map.</p>
-        <div class="row"><button id="bGo" disabled>Fly &amp; scan</button><button id="bQuit" class="ghost">Give up</button></div>
+        <div class="tools" id="tools">
+          <span class="lab">Instrument</span>
+          <button class="chip on" data-i="radio">Radio<small>4m</small></button>
+          <button class="chip" data-i="thermal">Thermal<small>8m</small></button>
+          <button class="chip" data-i="radar">Radar<small>12m</small></button>
+          <button class="chip" data-i="cam">Hi-res cam<small>6m</small></button>
+        </div>
+        <div class="route" id="route" hidden><span class="lab">Route</span><button class="chip on" data-r="0">Fuel-saver</button><button class="chip" data-r="1">Fast</button></div>
+        <div class="row"><button id="bGo">Scan here</button><button id="bImg" class="ghost" hidden>Open image</button><button id="bQuit" class="ghost">Give up</button></div>
         <div class="legend" id="mLeg"></div>
       </div>
     </div>
@@ -146,21 +171,28 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
     </aside>
   </div>
 
-
   <div class="modal" id="modal" hidden><div class="px card" id="card" role="dialog" aria-modal="true"></div></div>
 </main>
 
 <script>
 {
 /* ================= constants ================= */
-const SPEED=.8,D=Math.PI/180,KM=30.33,FP=90/KM,WARP=600,PERIOD=118,BATT=300,SCANMIN=6,ALT=1.3,ROVER='KESTREL-2';
+const SPEED=.8,D=Math.PI/180,KM=30.33,FP=90/KM,WARP=600,PERIOD=118,BATT=480,FUEL=150,XR=240/KM,ALT=1.3,ROVER='KESTREL-2',MISS=8;
+const TH_R=500/KM,RD_R=700/KM,RD_E=40/KM;
+const INST={
+ radio:{n:'Radio',min:4,e:'📡'},
+ thermal:{n:'Thermal',min:8,e:'🌡️'},
+ radar:{n:'Radar',min:12,e:'📶'},
+ cam:{n:'Hi-res camera',min:6,e:'📷'}};
+const MINCOST=4;
 const SIGS=[
- {k:'found',max:FP,label:'Rover found',c:[255,255,255],e:'📡'},
+ {k:'close',max:FP,label:'Very strong signal',range:'within 90 km',c:[255,60,120],e:'🟪'},
  {k:'strong',max:250/KM,label:'Strong signal',range:'90–250 km',c:[255,107,74],e:'🟥'},
  {k:'moderate',max:600/KM,label:'Moderate signal',range:'250–600 km',c:[255,150,40],e:'🟧'},
  {k:'weak',max:1200/KM,label:'Weak signal',range:'600–1,200 km',c:[255,232,70],e:'🟨'},
  {k:'faint',max:2400/KM,label:'Faint signal',range:'1,200–2,400 km',c:[70,170,255],e:'🟦'},
- {k:'none',max:999,label:'No signal',range:'over 2,400 km',c:[150,140,165],e:'⬛'}];
+ {k:'none',max:999,label:'No signal',range:'over 2,400 km, or the rover is in the dark',c:[150,140,165],e:'⬛'}];
+const C_TS=[255,130,210],C_TN=[170,120,255],C_TX=[125,110,145],C_RD=[110,235,150],C_RX=[80,130,100],C_CAM=[223,240,255],C_EARTH=[140,200,255];
 const COMP=['N','NE','E','SE','S','SW','W','NW'];
 const MARIA=[
  ["Oceanus Procellarum",25,-55,13],["Oceanus Procellarum",10,-56,12],["Oceanus Procellarum",-2,-48,9],["Oceanus Procellarum",33,-46,8],["Oceanus Procellarum",15,-43,8],["Oceanus Procellarum",42,-60,7],
@@ -191,7 +223,7 @@ const CRATERS=[
  ["Aitken",-16.8,173.4,135,''],["Leibnitz",-38.3,179.2,245,''],["Von Kármán",-44.8,175.9,180,'d'],["Giordano Bruno",36,102.9,22,'r'],["Jackson",22.4,-163.1,71,'r'],
  ["Ohm",18.4,-113.5,64,'r'],["Lorentz",32.6,-95.3,312,'b'],["Landau",41.6,-118.1,214,''],["Planck",-57.4,136.8,314,'b'],["Pasteur",-11.9,104.6,224,''],
  ["Hilbert",-17.9,108.2,151,''],["Keeler",-10.2,161.9,160,''],["Compton",55.3,103.8,162,''],["Fabry",42.9,100.7,184,''],["Orientale",-19.4,-92.8,320,'o']];
-const SITES=[["Apollo 11",0.67,23.47],["Apollo 12",-3.01,-23.42],["Apollo 14",-3.65,-17.47],["Apollo 15",26.13,3.63],["Apollo 16",-8.97,15.5],["Apollo 17",20.19,30.77],["Chang'e 4",-45.44,177.6],["Chang'e 5",43.1,-51.8],["Luna 17",38.3,-35]];
+const SITES=[["Apollo 11",0.67,23.47],["Apollo 12",-3.01,-23.42],["Apollo 14",-3.65,-17.47],["Apollo 15",26.13,3.63],["Apollo 16",-8.97,15.5],["Apollo 17",20.19,30.77],["Chang'e 3",44.12,-19.51],["Chang'e 4",-45.44,177.6],["Chang'e 5",43.1,-51.8],["Luna 9",7.08,-64.37],["Luna 17",38.3,-35],["Luna 21",25.85,30.45],["Surveyor 1",-2.47,-43.34],["Surveyor 3",-3.02,-23.42],["Chandrayaan-3",-69.37,32.32],["SLIM",-13.32,25.25]];
 const LABELS=[["PROCELLARUM",18,-58],["IMBRIUM",35,-17],["SERENITATIS",29,17],["TRANQUILLITATIS",5,30],["CRISIUM",18,60],["FECUNDITATIS",-9,53],["NUBIUM",-21,-16],["HUMORUM",-27,-40],["FRIGORIS",58,-5],["Tycho",-47,-11],["Copernicus",6,-20],["ORIENTALE",-24,-93],["MOSCOVIENSE",23,148],["Tsiolkovskiy",-25,129],["Korolev",-4,-157],["Hertzsprung",8,-129],["Apollo",-36,-152],["S. Pole-Aitken",-62,-169],["Mendeleev",11,141]];
 
 /* ================= math ================= */
@@ -281,13 +313,13 @@ function samp(la,lo){
  const a=((x0%TW)+TW)%TW,b=(a+1)%TW,r0=y0*TW,r1=Math.min(TH-1,y0+1)*TW;
  return(S[r0+a]*(1-tx)+S[r0+b]*tx)*(1-ty)+(S[r1+a]*(1-tx)+S[r1+b]*tx)*ty;
 }
-function micro(la,lo,sc,pr,salt){
+function micro(la,lo,sc,pr,salt,lx=.7,ly=-.7){
  const cl=Math.max(.2,Math.cos(la*D)),gx=lo*sc,gy=la*sc,X=Math.floor(gx),Y=Math.floor(gy);let s=0;
  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
   const cx=X+dx,cy=Y+dy;if(h3(cx,cy,salt)>pr)continue;
   const ox=cx+h3(cx,cy,salt+1),oy=cy+h3(cx,cy,salt+2),r=.12+.3*h3(cx,cy,salt+3)**2;
   const ex=(gx-ox)*cl,ny=gy-oy,hd=Math.hypot(ex,ny),t=hd/r;if(t>1.3)continue;
-  const l=(.7*ex-.7*ny)/(hd||1);s+=t<1?l*.55*t-.08:-l*.4*(1-(t-1)/.3);
+  const l=(lx*ex+ly*ny)/(hd||1);s+=t<1?l*.55*t-.08:-l*.4*(1-(t-1)/.3);
  }
  return s;
 }
@@ -304,21 +336,30 @@ const OUT=u32([10,9,14]),CONE=hex('#dff0ff'),HOT=hex('#ff6b4a'),SIGU=SIGS.map(s=
 const mix32=(c,rgb,t)=>{const r=c&255,g=c>>8&255,b=c>>16&255;return u32([r+(rgb[0]-r)*t,g+(rgb[1]-g)*t,b+(rgb[2]-b)*t])};
 
 /* ================= game state ================= */
-let mapOpen=false,st=null,scans=[],POS=new Uint8Array(360*180),areaLeft=1,anim=null,target=null,hover=null,mapDirty=true,ready=false,endT=0;
-let sV=V(0,0),vV=[0,0,1],roverV=null,camF=null,camU=null,camR=null,shade=true,labels=true,time=0;
+let mapOpen=false,st=null,scans=[],anim=null,target=null,hover=null,mapDirty=true,ready=false,endT=0;
+let sV=V(0,0),vV=[0,0,1],lookV=V(0,0),roverV=null,camF=null,camU=null,camR=null,labels=true,time=0;
+let SUNV=[1,0,0],inst='radio',routeFast=false,curPlan=null,hr=null;
+const EV=[1,0,0];
 const today=(()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})();
+const lit=p=>dot(p,SUNV)>0;
+function lightAt(p){const s=dot(p,SUNV);return s>0?.44+.7*Math.min(1,s*2.4):.36+(p[0]>0?.06*p[0]:0)}
 
 function newGame(mode,seed){
- const r=rng(hashStr('lost-rover:'+seed));let i,j;
- for(;;){i=Math.floor(r()*360);j=20+Math.floor(r()*140);if(r()>Math.cos((89.5-j)*D))continue;if(ang(V(89.5-j,-179.5+i),V(0,0))<15)continue;break}
- const la=89.5-j,lo=-179.5+i;
- st={v:1,mode,hard:mode==='hard'?1:0,seed,rover:[la,lo],terrain:M1[j*360+i]>.5?1:0,side:Math.abs(lo)>90?1:0,scans:[],used:0,sat:[0,0],head:[0,0,1],over:0,briefed:0};
+ const r=rng(hashStr('lost-rover2:'+seed));let i,j;
+ for(;;){i=Math.floor(r()*360);j=20+Math.floor(r()*140);if(r()>Math.cos((89.5-j)*D))continue;if(ang(V(89.5-j,-179.5+i),EV)<15)continue;break}
+ const la=89.5-j,lo=-179.5+i,rv=V(la,lo),terrain=M1[j*360+i]>.5?1:0,near=Math.abs(lo)<=90;
+ const sun=Math.round(-180+r()*360);
+ const z=2*r()-1,tt=r()*Math.PI*2,q=Math.sqrt(1-z*z),n=[q*Math.cos(tt),q*Math.sin(tt),z];
+ const s0=nrm(cross(n,nrm([r()-.5,r()-.5,r()-.5])));
+ st={v:2,mode,hard:mode==='hard'?1:0,seed,rover:[la,lo],terrain,side:near?0:1,sun,
+  earth:near?Math.round((90-ang(rv,EV))/10)*10:null,tilt:terrain?2+Math.floor(r()*4):8+Math.floor(r()*13),
+  sat:LL(s0),head:cross(n,s0),look:LL(s0),scans:[],picks:[],used:0,fuel:0,burns:0,over:0,briefed:0};
  derive();
 }
 let path=null;
 function simPath(){
- const r=rng(hashStr('path:'+st.seed)),sp=SPEED/KM*D;let p=V(...st.rover),h=r()*360;const pts=[p];
- const ok=q=>{const[la,lo]=LL(q),k=clamp(Math.floor(90-la),0,179)*360+clamp(Math.floor(lo+180),0,359);return Math.abs(la)<75&&(Math.abs(lo)>90?1:0)===st.side&&(M1[k]>.5?1:0)===st.terrain};
+ const r=rng(hashStr('path:'+st.seed)),sp=SPEED/KM*D;let p=V(...st.rover),h=r()*360;const pts=[p],l0=lit(p);
+ const ok=q=>{const[la,lo]=LL(q),k=clamp(Math.floor(90-la),0,179)*360+clamp(Math.floor(lo+180),0,359);return Math.abs(la)<75&&(Math.abs(lo)>90?1:0)===st.side&&(M1[k]>.5?1:0)===st.terrain&&lit(q)===l0&&(st.earth==null||Math.abs(ang(q,EV)-(90-st.earth))<=4.8)};
  for(let t=1;t<=BATT;t++){
   h+=(r()-.5)*24;
   for(let k=0;k<16;k++){const e=nrm(cross([0,0,1],p)),n=cross(p,e),dir=add(mul(e,Math.sin(h*D)),n,Math.cos(h*D)),q=nrm(add(mul(p,Math.cos(sp)),dir,Math.sin(sp)));
@@ -327,30 +368,30 @@ function simPath(){
  return pts;
 }
 function roverAt(t){if(!st.hard)return V(...st.rover);t=clamp(t,0,BATT);const i=Math.min(BATT-1,Math.floor(t)),f=t-i;return nrm(add(mul(path[i],1-f),path[i+1],f))}
-function result(la,lo,t){
- const v=V(la,lo),rv=roverAt(t||0),d=ang(v,rv),i=SIGS.findIndex(s=>d<s.max);
- return{la,lo,v,i,d,t:t||0,dir:i===1?Math.round(bearing([la,lo],LL(rv))/45)%8:-1,name:nameAt(la,lo)};
+function result(type,la,lo,t){
+ const v=V(la,lo),rv=roverAt(t),d=ang(v,rv),L=lit(rv),s={type,la,lo,v,t,d,lit:L,name:nameAt(la,lo)};
+ if(type==='radio'){s.i=L?SIGS.findIndex(q=>d<q.max):SIGS.length-1;s.dir=L&&s.i===1?Math.round(bearing([la,lo],LL(rv))/45)%8:-1}
+ else if(type==='thermal')s.hit=d<TH_R;
+ else if(type==='radar'){s.echo=d<RD_R;if(s.echo)s.rep=Math.max(0,d+(h3(Math.round(la*100),Math.round(lo*100),Math.round(t*10))-.5)*1.5*RD_E)}
+ return s;
 }
+function scanColor(s){return s.type==='radio'?SIGS[s.i].c:s.type==='thermal'?(s.hit?(s.lit?C_TS:C_TN):C_TX):s.type==='radar'?(s.echo?C_RD:C_RX):C_CAM}
+function circlesOf(s){
+ const o=[];
+ if(s.type==='radio'){const c=SIGS[s.i].c;if(s.i>0)o.push([SIGS[s.i-1].max,c,0]);if(SIGS[s.i].max<900)o.push([SIGS[s.i].max,c,0])}
+ else if(s.type==='thermal')o.push([TH_R,scanColor(s),s.hit?0:1]);
+ else if(s.type==='radar'){if(s.echo)o.push([Math.max(.1,s.rep-RD_E),C_RD,0],[s.rep+RD_E,C_RD,0]);else o.push([RD_R,C_RX,1])}
+ else o.push([FP,C_CAM,1]);
+ return o.map(([r,c,dash])=>({v:s.v,r,c:u32(c),dash}));
+}
+function clueCircles(){if(!st||st.earth==null)return[];const a=90-st.earth;return[a-5,a+5].filter(r=>r>0&&r<90).map(r=>({v:EV,r,c:u32(C_EARTH),dash:1}))}
 function derive(){
- path=st.hard?simPath():null;roverV=roverAt(st.used);sV=V(st.sat[0],st.sat[1]);vV=st.head||[0,0,1];
+ SUNV=V(0,st.sun);path=st.hard?simPath():null;roverV=roverAt(st.used);
+ sV=V(...st.sat);vV=st.head||[0,0,1];
  vV=nrm(add(vV,sV,-dot(vV,sV)));if(!isFinite(vV[0])||Math.hypot(...vV)<.5)vV=nrm(cross(sV,[0,1,0]));
- scans=st.scans.map(([la,lo,t])=>result(la,lo,t));
- recompute();target=null;anim=null;mapDirty=true;
- camF=null;ui();
-}
-function bandOK(s,v,la,lo){
- const sl=st.hard?SPEED/KM*(st.used-s.t)+.8:0,d=ang(v,s.v),lo_=s.i?SIGS[s.i-1].max:0;if(!(d>=lo_-sl&&d<SIGS[s.i].max+sl))return false;
- if(s.dir>=0&&sl<1.6){const b=bearing([s.la,s.lo],[la,lo]);if(Math.abs(((b-s.dir*45)+540)%360-180)>22.5)return false}
- return true;
-}
-function recompute(){
- let w=0,tw=0;
- for(let j=0;j<180;j++){const la=89.5-j,cw=Math.cos(la*D);
-  for(let i=0;i<360;i++){const k=j*360+i,lo=-179.5+i,v=[V1[k*3],V1[k*3+1],V1[k*3+2]];
-   let ok=(Math.abs(lo)>90?1:0)===st.side&&(M1[k]>.5?1:0)===st.terrain;
-   if(ok)for(const s of scans)if(!bandOK(s,v,la,lo)){ok=false;break}
-   POS[k]=ok?1:0;tw+=cw;if(ok)w+=cw}}
- areaLeft=w/tw;
+ lookV=V(...st.look);
+ scans=st.scans.map(a=>result(...a));
+ target=null;curPlan=null;anim=null;mapDirty=true;camF=null;hr=null;$('hires').hidden=true;ui();
 }
 function nameAt(la,lo){
  const v=V(la,lo);
@@ -363,27 +404,52 @@ function nameAt(la,lo){
  return(Math.abs(lo)>90?'Far-side':'Near-side')+' highlands';
 }
 const left=()=>BATT-(st?st.used:0);
-function cost(la,lo){const a=ang(sV,V(la,lo));return{a,min:a/360*PERIOD}}
+const fuelLeft=()=>FUEL-(st?st.fuel:0);
+const pctF=f=>Math.round(f/FUEL*100)+'%';
+
+/* ================= orbit planning ================= */
+const nOf=()=>nrm(cross(sV,vV));
+function fwd(n,a,b){const t=(Math.atan2(dot(b,cross(n,a)),dot(b,a))/D+360)%360;return t>359.6?0:t}
+function route(T,fast){
+ const n=nOf(),ct=Math.asin(clamp(dot(n,T),-1,1))/D;
+ if(Math.abs(ct)<=XR){const C=nrm(add(T,n,-dot(T,n))),phi=fwd(n,sV,C);return{segs:[{n,s0:sV,a:phi}],fuel:0,min:phi/360*PERIOD,burn:0,need:0}}
+ if(!fast){
+  const need=Math.abs(ct)-XR;let best=null;
+  for(const sg of[1,-1]){const N=mul(nrm(cross(n,T)),sg),phi=fwd(n,sV,N);let n2=null;
+   for(const s of[1,-1]){const c=nrm(add(mul(n,Math.cos(need*D)),cross(N,n),s*Math.sin(need*D)));if(!n2||Math.abs(dot(c,T))<Math.abs(dot(n2,T)))n2=c}
+   const C=nrm(add(T,n2,-dot(T,n2))),psi=fwd(n2,N,C),tot=phi+psi;
+   if(!best||tot<best.tot)best={tot,segs:[{n,s0:sV,a:phi},{n:n2,s0:N,a:psi}],fuel:need,burn:1,need:1}}
+  best.min=best.tot/360*PERIOD;return best}
+ let n2=nrm(cross(sV,T)),a=ang(sV,T),pc=ang(n,n2);if(pc>90){n2=mul(n2,-1);a=360-a;pc=180-pc}
+ return{segs:[{n:n2,s0:sV,a}],fuel:Math.max(0,pc-XR),min:a/360*PERIOD,burn:1,need:1};
+}
+function planFor(la,lo){const T=V(la,lo);if(ang(T,lookV)<.3)return{segs:[],fuel:0,min:0,burn:0,need:0,here:1};return route(T,routeFast)}
 
 /* ================= actions ================= */
 function select(la,lo){
- if(!st||st.over)return;
- target=[la,lo];mapDirty=true;showInfo(la,lo,true);
+ if(!st||st.over||anim)return;
+ target=[la,lo];showInfo(la,lo,true);
+}
+function routeText(p){
+ if(p.here)return'already in view';
+ if(!p.burn)return`coast ${Math.round(p.min)} min, no fuel`;
+ if(p.segs.length===1)return`burn now (${pctF(p.fuel)} fuel), fly ${Math.round(p.min)} min`;
+ return`coast ${Math.round(p.segs[0].a/360*PERIOD)} min, burn ${pctF(p.fuel)} fuel, coast ${Math.round(p.segs[1].a/360*PERIOD)} min`;
 }
 function showInfo(la,lo,sel){
  if(!st)return;
- const c=cost(la,lo),tot=c.min+SCANMIN,pct=tot/BATT*100,ok=tot<=left()+1e-9;
- $('info').innerHTML=`${sel?'Target':'Hover'}: <b>${esc(nameAt(la,lo))}</b> · ${fmtLL(la,lo)} · flight ${Math.round(c.min)} min + scan ${SCANMIN} min · battery −${pct.toFixed(0)}%${ok?'':' · <b>not enough battery</b>'}`;
- if(sel)$('bGo').disabled=!ok||!!anim||!!st.over;
+ const p=planFor(la,lo),I=INST[inst],tot=p.min+I.min,okB=tot<=left()+1e-9,okF=p.fuel<=fuelLeft()+1e-9;
+ $('info').innerHTML=`${sel?'Target':'Hover'}: <b>${esc(nameAt(la,lo))}</b> · ${fmtLL(la,lo)} · ${routeText(p)} · ${I.n} ${I.min} min · battery −${(tot/BATT*100).toFixed(0)}%${okB?'':' · <em>not enough battery</em>'}${okF?'':' · <em>not enough fuel</em>'}`;
+ if(sel){curPlan=p;$('route').hidden=!p.need;$('bGo').textContent=p.here?'Scan here':'Fly & scan';$('bGo').disabled=!okB||!okF||!!anim||!!st.over}
 }
 function fly(){
- if(!target||anim||!st||st.over)return;
- const[la,lo]=target,c=cost(la,lo);if(c.min+SCANMIN>left()+1e-9)return;
- const s1=V(la,lo);
- if(c.a<.25){anim={type:'scan',t:0,dur:1.2,tgt:[la,lo],used0:st.used};}
- else{let n=cross(sV,s1);n=Math.hypot(...n)<1e-4?nrm(cross(sV,vV)):nrm(n);
-  const dur=Math.max(1,c.min*60/WARP);
-  anim={type:'travel',t:0,dur,s0:sV,s1,n,a:c.a*D,min:c.min,used0:st.used,tgt:[la,lo],warp:Math.round(c.min*60/dur)}}
+ if(anim||!st||st.over||hr)return;
+ const I=INST[inst],tg=target||st.look,p=target?planFor(...target):{segs:[],fuel:0,min:0,burn:0};
+ if(p.min+I.min>left()+1e-9||p.fuel>fuelLeft()+1e-9)return;
+ const A=p.segs.reduce((s,g)=>s+g.a,0);
+ if(A<.25){st.look=tg;lookV=V(...tg);if(p.fuel){st.fuel+=p.fuel;st.burns++}anim={type:'scan',t:0,dur:1.2,tgt:tg,used0:st.used,inst}}
+ else{const dur=Math.max(1,p.min*60/WARP);
+  anim={type:'travel',t:0,dur,segs:p.segs,A,min:p.min,used0:st.used,tgt:tg,fuel:p.fuel,burn:p.burn,burnSeg:p.segs.length-1,seg:0,warp:Math.round(p.min*60/dur),inst}}
  $('bGo').disabled=true;$('hint').hidden=true;openMap(false);
  const r=gv.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)gv.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
 }
@@ -391,31 +457,44 @@ function step(dt){
  time+=dt;if(!anim)return;
  anim.t+=dt;const e0=clamp(anim.t/anim.dur,0,1);
  if(anim.type==='travel'||anim.type==='reveal'){
-  const e=e0<.5?2*e0*e0:1-(-2*e0+2)**2/2,th=e*anim.a,t2=cross(anim.n,anim.s0);
-  sV=nrm(add(mul(anim.s0,Math.cos(th)),t2,Math.sin(th)));vV=nrm(cross(anim.n,sV));
+  const e=e0<.5?2*e0*e0:1-(-2*e0+2)**2/2,Aa=e*anim.A;let acc=0,k=0;
+  while(k<anim.segs.length-1&&acc+anim.segs[k].a<Aa){acc+=anim.segs[k].a;k++}
+  const g=anim.segs[k],th=(Aa-acc)*D;anim.seg=k;
+  sV=nrm(add(mul(g.s0,Math.cos(th)),cross(g.n,g.s0),Math.sin(th)));vV=nrm(cross(g.n,sV));lookV=sV;
   if(anim.type==='travel')st.used=anim.used0+anim.min*e;
-  if(e0>=1){sV=anim.s1;st.sat=anim.tgt;st.head=vV;
+  if(e0>=1){st.sat=LL(sV);st.head=vV;
    if(anim.type==='reveal'){anim=null;endT=1;return}
-   anim={type:'scan',t:0,dur:1.2,tgt:anim.tgt,used0:st.used}}
+   st.fuel+=anim.fuel;if(anim.burn)st.burns++;
+   st.look=anim.tgt;lookV=V(...anim.tgt);
+   anim={type:'scan',t:0,dur:1.2,tgt:anim.tgt,used0:st.used,inst:anim.inst}}
  }else if(anim.type==='scan'){
-  st.used=anim.used0+SCANMIN*e0;
+  const I=INST[anim.inst];st.used=anim.used0+I.min*e0;
   if(e0>=1){
-   st.used=anim.used0+SCANMIN;st.scans.push([...anim.tgt,st.used]);const r=result(...anim.tgt,st.used);scans.push(r);roverV=roverAt(st.used);
-   anim=null;target=null;recompute();mapDirty=true;
-   if(r.i===0)finish(1);else if(left()<SCANMIN+.01)finish(2);
+   st.used=anim.used0+I.min;st.scans.push([anim.inst,...anim.tgt,st.used]);const r=result(anim.inst,...anim.tgt,st.used);scans.push(r);roverV=roverAt(st.used);
+   anim=null;target=null;curPlan=null;mapDirty=true;$('route').hidden=true;
+   if(r.type==='cam')openHi(scans.length-1);else if(left()<MINCOST-.01)finish(2);
    save();ui();
   }
  }
 }
+function pick(o){
+ if(!hr||!st||st.over)return;
+ if(o.rover){st.picks.push({id:'rover',k:hr.k});hrMsg(`That's ${ROVER}! Rover found.`);finish(1);return}
+ if(st.picks.some(p=>p.id===o.id&&p.k===hr.k)){hrMsg(`Already checked: ${o.name}.`);return}
+ st.picks.push({id:o.id,k:hr.k});st.used=Math.min(BATT,st.used+MISS);
+ hrMsg(`That's ${o.name}, not the rover. −${MISS} min.`);
+ if(left()<=0)finish(2);
+ save();ui();
+}
 function finish(res){
- st.over=res;roverV=roverAt(st.used);save();
- if(res===2){
+ st.over=res;roverV=res===1&&hr?hr.rv:roverAt(st.used);save();
+ if(res===2){hr=null;$('hires').hidden=true;
   const s1=roverV,c=ang(sV,s1);let n=cross(sV,s1);n=Math.hypot(...n)<1e-4?nrm(cross(sV,vV)):nrm(n);
-  anim={type:'reveal',t:0,dur:Math.max(1.2,c/60),s0:sV,s1,n,a:c*D,tgt:LL(roverV)};
- }else endT=1.4;
+  anim={type:'reveal',t:0,dur:Math.max(1.2,c/60),segs:[{n,s0:sV,a:c}],A:c,seg:0};
+ }else endT=1.8;
  mapDirty=true;ui();
 }
-const KEY=(m,seed)=>m==='daily'?'lostrover:d:'+seed:m==='hard'?'lostrover:h':'lostrover:p';
+const KEY=(m,seed)=>m==='daily'?'lostrover2:d:'+seed:m==='hard'?'lostrover2:h':'lostrover2:p';
 function save(){
  try{localStorage.setItem(KEY(st.mode,st.seed),JSON.stringify(st));localStorage.setItem('lostrover:mode',st.mode)}catch(e){}
 }
@@ -423,7 +502,7 @@ function tabs(m){$('mDaily').classList.toggle('on',m==='daily');$('mPrac').class
 function loadMode(mode,fresh){
  let s=null;
  if(!fresh)try{s=JSON.parse(localStorage.getItem(KEY(mode,today))||'null')}catch(e){}
- if(s&&s.v===1&&s.rover){st=s;derive()}
+ if(s&&s.v===2&&s.rover&&(mode!=='daily'||s.seed===today)){st=s;derive()}
  else newGame(mode,mode==='daily'?today:String(Date.now()%1e9));
  tabs(mode);
  save();
@@ -431,61 +510,96 @@ function loadMode(mode,fresh){
 }
 
 /* ================= UI ================= */
+const sw=(c,t)=>`<span><i class="sq" style="background:rgb(${c})"></i>${t}</span>`;
+const LEGS={
+ radio:()=>SIGS.map(s=>sw(s.c,`${s.k==='none'?'No signal':s.label.replace(' signal','')}: ${s.range}`)).join('')+'<p>Radio is cheap. A strong signal also gives a bearing toward the rover. A rover in the dark is silent.</p>',
+ thermal:()=>sw(C_TS,'Inside 500 km, in sunlight')+sw(C_TN,'Inside 500 km, in shadow')+sw(C_TX,'Nothing within 500 km (dashed)')+'<p>Works day or night. Tells you whether silence means darkness.</p>',
+ radar:()=>sw(C_RD,'Echo: the rover is between the two rings')+sw(C_RX,'No echo within 700 km (dashed)')+'<p>Accurate to ±40 km, day or night, but short range and expensive.</p>',
+ cam:()=>`<p>Close-up of the 90 km circle. Click the rover; a wrong pick costs ${MISS} min. Look for twin wheel tracks, a boxy shape with a dark blue panel and a mast. Low sun gives long shadows, high sun washes detail out, and at night look for a slow blinking heater light.</p>`};
+function bar(id,pct,lo,mid){const cells=$(id).children,n=Math.ceil(pct/5),col=pct>mid?'#ece4da':pct>lo?'#ffa94a':'#ff6b4a';for(let i=0;i<cells.length;i++)cells[i].style.background=i<n?col:'#2a2633'}
+function resultText(s){
+ if(s.type==='radio')return SIGS[s.i].label+' · '+SIGS[s.i].range+(s.dir>=0?' · bearing '+COMP[s.dir]:'');
+ if(s.type==='thermal')return s.hit?`Heat signature within 500 km · rover is in ${s.lit?'sunlight':'shadow'}`:'No heat signature within 500 km';
+ if(s.type==='radar')return s.echo?`Radar echo at ${Math.round(s.rep*KM/10)*10} km (±40)`:'No radar echo within 700 km';
+ const k=scans.indexOf(s),wrong=st.picks.filter(p=>p.k===k&&p.id!=='rover').length,won=st.picks.some(p=>p.k===k&&p.id==='rover');
+ return won?'Rover spotted!':`Close-up taken${wrong?` · ${wrong} wrong pick${wrong>1?'s':''}`:''}`;
+}
+function lastCam(){const k=scans.length-1;return k>=0&&scans[k].type==='cam'&&ang(scans[k].v,lookV)<.3?k:-1}
 function ui(){
  if(!st)return;
- const pct=Math.max(0,100*(1-st.used/BATT)),cells=$('bat').children,n=Math.ceil(pct/5),col=pct>50?'#ece4da':pct>20?'#ffa94a':'#ff6b4a';
- for(let i=0;i<cells.length;i++)cells[i].style.background=i<n?col:'#2a2633';
- $('batT').textContent=pct.toFixed(0)+'%';
+ const pct=Math.max(0,100*(1-st.used/BATT)),fp=Math.max(0,100*(1-st.fuel/FUEL));
+ bar('bat',pct,20,50);bar('fuel',fp,15,40);
+ $('batT').textContent=pct.toFixed(0)+'%';$('fuelT').textContent=fp.toFixed(0)+'%';
  $('clock').textContent='T+'+fmtT(st.used);
  $('nScan').textContent=st.scans.length;
- $('area').textContent=(areaLeft*100).toFixed(areaLeft<.1?1:0)+'%';
+ const a=st.earth==null?0:90-st.earth;
  $('known').innerHTML=[
-  `<li><span class="sq" style="background:#e6ddd2"></span>${st.terrain?'Last photo: dark, flat basalt (a mare)':'Last photo: bright, rugged highlands'}</li>`,
-  `<li><span class="sq" style="background:#e6ddd2"></span>${st.side?'Far side: no direct contact with Earth':'Near side: last ping came straight from Earth'}</li>`,
+  `<li><span class="sq" style="background:#e6ddd2"></span>${st.terrain?'Dark, flat dust: it sits on a mare':'Bright, blocky, sloped ground: it sits in the highlands'}</li>`,
+  `<li><span class="sq" style="background:rgb(${C_EARTH})"></span>${st.earth==null?'Earth below the horizon: it is on the far side':`Earth ${st.earth}° up: ${Math.max(0,a-5)}–${a+5}° from the near side's centre (blue dashed rings)`}</li>`,
+  `<li><span class="sq" style="background:#ffe08a"></span>The day/night line is fixed. Radio only hears the rover in sunlight</li>`,
   `<li><span class="sq" style="background:#ff6b4a"></span>Battery runs out after ${BATT/60} hours of searching</li>`,
   st.hard?`<li><span class="sq" style="background:#ffa94a"></span>Hard mode: the rover is still driving, about ${Math.round(SPEED*60)} km per hour</li>`:''].join('');
- $('log').innerHTML=scans.length?scans.map((s,k)=>`<li><span class="sq" style="background:rgb(${s.c||SIGS[s.i].c})"></span><span>#${k+1} ${esc(s.name)}<small>${s.i===0?'Rover found!':SIGS[s.i].label+' · '+SIGS[s.i].range}${s.dir>=0?' · tracks lead '+COMP[s.dir]:''}</small></span></li>`).reverse().join(''):'<li>No scans yet.</li>';
+ $('log').innerHTML=scans.length?scans.map((s,k)=>`<li><span class="sq" style="background:rgb(${scanColor(s)})"></span><span>#${k+1} ${INST[s.type].n} · ${esc(s.name)}<small>${resultText(s)}</small></span></li>`).reverse().join(''):'<li>No scans yet.</li>';
  $('bQuit').disabled=!!st.over;
- if(target)showInfo(...target,true);else{$('bGo').disabled=true;if(!hover)$('info').textContent=st.over?'Search over.':'Pick a spot on the globe or open the map.'}
+ $('bImg').hidden=!(lastCam()>=0&&!hr&&!anim);
+ if(anim){$('bGo').disabled=true;$('route').hidden=true;$('info').innerHTML=anim.type==='reveal'?'Revealing the rover…':anim.type==='travel'?`Flying to <b>${esc(nameAt(...anim.tgt))}</b>…`:`${INST[anim.inst].n} scan at <b>${esc(nameAt(...anim.tgt))}</b>…`}
+ else if(target)showInfo(...target,true);
+ else{const I=INST[inst];$('bGo').textContent='Scan here';$('bGo').disabled=!!anim||!!st.over||!!hr||left()<I.min-1e-9;$('route').hidden=true;
+  if(!hover)$('info').innerHTML=st.over?'Search over.':`In view: <b>${esc(nameAt(...st.look))}</b>. Pick a new spot on the globe or map, or scan here with ${I.n} (${I.min} min).`}
 }
+function setInst(i){inst=i;for(const b of document.querySelectorAll('#tools .chip'))b.classList.toggle('on',b.dataset.i===i);$('mLeg').innerHTML=LEGS[i]();ui()}
 function modal(html){$('card').innerHTML=html;$('modal').hidden=false;$('card').querySelector('button')?.focus()}
 function closeModal(){$('modal').hidden=true}
-const LEG=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.label}: ${s.range}</span>`).join('');
+function packet(){return`> ${ROVER} · LAST PACKET
+> SURFACE  ${st.terrain?'dark fine dust, flat':'bright, blocky, sloped'}
+> TILT     ${st.tilt}°
+> EARTH    ${st.earth==null?'below horizon':st.earth+'° above horizon'}
+> BATTERY  4% · entering low power`}
 function brief(){
  modal(`<h2>${ROVER} has gone silent</h2>
- <p>Its last data reached us just before the battery started to fade. You have ${BATT/60} hours of battery time to find it with the orbiter's camera.</p>
- <ul><li>${st.terrain?'Its last photo shows a dark, flat basalt plain: a mare.':'Its last photo shows bright, rugged highlands.'}</li>
- <li>${st.side?'It is on the far side. No direct contact with Earth.':'It is on the near side. Its last ping came straight from Earth.'}</li>${st.hard?`<li><b>Hard mode:</b> the rover is still crawling at about ${Math.round(SPEED*60)} km per hour of mission time. It stays on the same kind of ground and the same side, but older clues drift out of date, so the map widens old rings to allow for that.</li>`:''}</ul>
- <p>Each scan sees a 90 km circle and reports the rover's signal:</p><div class="legend">${LEG}</div>
- <p>A strong signal also shows the rover's tracks and which way they lead. Flying costs battery: a half orbit is about an hour.</p>
+ <p>Its last packet before the battery faded:</p>
+ <pre>${esc(packet())}</pre>
+ <ul><li>Dark flat dust means a mare. Bright, blocky, sloped ground means highlands.</li>
+ <li>${st.earth==null?'Earth below the horizon means the far side.':'Earth overhead would mean the near side’s centre; on the horizon, its edge. The blue dashed rings on the map mark the band this height allows.'}</li>
+ <li>The day/night line is fixed for this mission. Radio only hears the rover if it is in sunlight, so silence can mean far away <i>or</i> in the dark.</li>
+ ${st.hard?`<li><b>Hard mode:</b> the rover is still crawling at about ${Math.round(SPEED*60)} km per hour of mission time, so old rings drift out of date.</li>`:''}</ul>
+ <p><b>Instruments:</b> Radio (cheap, distance bands, sunlight only) · Thermal (inside 500 km? lit or dark?) · Radar (exact distance up close) · Hi-res camera (spot the rover among boulders and click it).</p>
+ <p><b>Orbit:</b> coasting along your orbit is free, and the camera can look 240 km either side of the track (dotted band on the map). Anywhere else needs a plane change, which burns fuel.</p>
  <div class="row"><button id="mGo">Begin search</button></div>`);
  $('mGo').onclick=()=>{st.briefed=1;save();closeModal()};
 }
 function help(){
  modal(`<h2>How to play</h2>
- <p>Click the globe or the map to pick a target. Press <b>Fly &amp; scan</b> (or Enter). The orbiter time-warps along its orbit to the spot, and the camera scans a 90 km circle.</p>
- <div class="legend">${LEG}</div>
- <p>Each scan rules out every place that doesn't match its signal ring. The map shades those areas. A strong signal also shows tracks pointing toward the rover.</p>
- <p>Far hops cost more battery than near ones. The battery has ${BATT/60} hours. Find the rover before it runs out.</p>
- <p>Daily mode gives everyone the same rover each day. Practice gives a new rover every time. Hard mode gives a new rover that keeps driving while you search, so old clues go stale.</p>
+ <p>Click the globe or the map to pick a target, choose an instrument, and press <b>Fly &amp; scan</b> (or Enter). Keys 1–4 switch instruments.</p>
+ <ul><li><b>Radio</b>, ${INST.radio.min} min: distance band rings. Strong gives a bearing. Only hears a rover in sunlight.</li>
+ <li><b>Thermal</b>, ${INST.thermal.min} min: is the rover within 500 km, and is it in sunlight or shadow?</li>
+ <li><b>Radar</b>, ${INST.radar.min} min: distance to ±40 km if within 700 km. Works at night.</li>
+ <li><b>Hi-res camera</b>, ${INST.cam.min} min: close-up of the 90 km circle. Find the rover among boulders, craters and old landers, and click it. A wrong pick costs ${MISS} min.</li></ul>
+ <p>The rings are your clues. Nothing is shaded for you: work out where they overlap.</p>
+ <p><b>Orbit and fuel:</b> the orbiter always moves forward along its orbit. Targets inside the dotted band cost only time. Others need a plane change: <b>Fuel-saver</b> waits for the best point to burn, <b>Fast</b> burns right away and costs more fuel.</p>
+ <p><b>Light:</b> the day/night line never moves. In the close-up, low sun gives long shadows and shows wheel tracks; high sun flattens everything; at night only a blinking heater gives the rover away.</p>
+ <p>Daily mode gives everyone the same rover each day. Practice gives a new rover every time. Hard mode's rover keeps driving.</p>
  <div class="row"><button id="mGo">Got it</button></div>`);
  $('mGo').onclick=closeModal;
 }
 function shareText(){
- const sq=scans.map(s=>SIGS[s.i].e).join('');
- const pct=Math.max(0,100*(1-st.used/BATT)).toFixed(0);
- return`Lost Rover ${st.mode==='daily'?'· '+st.seed:st.mode==='hard'?'· hard':'· practice'}\n${sq}${st.over===1?'':'❌'}\n${st.over===1?`Found in ${scans.length} scans · ${pct}% battery left`:`Battery died after ${scans.length} scans`}`;
+ const parts=scans.map((s,k)=>{let e=s.type==='radio'?SIGS[s.i].e:s.type==='thermal'?(s.hit?'🔥':'🧊'):s.type==='radar'?(s.echo?'🎯':'〰️'):'📷';
+  for(const p of st.picks)if(p.k===k)e+=p.id==='rover'?'✅':'❌';return e});
+ const b=Math.max(0,100*(1-st.used/BATT)).toFixed(0),f=Math.max(0,100*(1-st.fuel/FUEL)).toFixed(0);
+ return`Lost Rover ${st.mode==='daily'?'· '+st.seed:st.mode==='hard'?'· hard':'· practice'}\n${parts.join(' ')}${st.over===1?'':' 💀'}\n${st.over===1?`Found in ${scans.length} scans · ${st.burns} burn${st.burns===1?'':'s'} · ${b}% battery · ${f}% fuel`:`Battery died after ${scans.length} scans`}`;
 }
 function resultModal(){
+ hr=null;$('hires').hidden=true;
  const won=st.over===1,pct=Math.max(0,100*(1-st.used/BATT)).toFixed(0);
  modal(`<h2>${won?ROVER+' found':'Battery empty'}</h2>
- <p>${won?`You found the rover in ${scans.length} scans with ${pct}% battery to spare.`:`${ROVER} went dark. It was at ${esc(nameAt(...LL(roverV)))}, ${fmtLL(...LL(roverV))}.`}</p>
+ <p>${won?`You spotted the rover after ${scans.length} scans with ${pct}% battery to spare.`:`${ROVER} went dark. It was at ${esc(nameAt(...LL(roverV)))}, ${fmtLL(...LL(roverV))}${lit(roverV)?', in sunlight':', in the dark'}.`}</p>
  <pre id="share">${esc(shareText())}</pre>
  <div class="row"><button id="mCopy">Copy result</button><button id="mNew" class="ghost">${st.mode==='hard'?'New hard rover':'New practice rover'}</button>${st.mode!=='daily'?'<button id="mDay" class="ghost">Back to daily</button>':''}<button id="mLook" class="ghost">Look around</button></div>`);
  $('mCopy').onclick=()=>{const b=$('mCopy');navigator.clipboard.writeText(shareText()).then(()=>b.textContent='Copied',()=>b.textContent='Select the text to copy')};
  $('mNew').onclick=()=>loadMode(st.mode==='hard'?'hard':'practice',true);
  if($('mDay'))$('mDay').onclick=()=>loadMode('daily');
  $('mLook').onclick=closeModal;
+ ui();
 }
 
 /* ================= rendering: globe ================= */
@@ -512,48 +626,44 @@ function updCam(dt){
  if(!camF){camF=f;camU=u}else{const k=1-Math.exp(-dt*5);camF=nrm(add(camF,add(f,camF,-1),k));const uu=add(camU,add(u,camU,-1),k);camU=nrm(add(uu,camF,-dot(uu,camF)))}
  camR=cross(camU,camF);
 }
+function segPoints(segs,step,fn){for(const g of segs){const t2=cross(g.n,g.s0);for(let a=0;a<=g.a;a+=step){const th=a*D;fn(nrm(add(mul(g.s0,Math.cos(th)),t2,Math.sin(th))))}}}
 function drawGlobe(){
  gb.fill(BG);
  for(const s of STARS){const z=dot(s,camF);if(z>-.2)continue;const x=GCX+dot(s,camR)/-z*150,y=GCY-dot(s,camU)/-z*150;
   const b=s[3]>.93?(Math.sin(time*3+s[3]*50)>.2?255:150):80+s[3]*90;px(x,y,u32([b,b,b*1.05>255?255:b*1.05]))}
  {const z=dot(EARTH,camF);if(z<-.1){const ex=GCX+dot(EARTH,camR)/-z*150,ey=GCY-dot(EARTH,camU)/-z*150,dx=(ex-GCX)/GR,dy=(ey-GCY)/GR;
-  if(dx*dx+dy*dy>1.15)for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){if(x*x+y*y>50)continue;const cl=h3(x,y,3)>.62,lit=x+y*.3<3;px(ex+x,ey+y,u32(cl?(lit?[240,244,250]:[120,124,140]):(lit?[58,111,216]:[26,48,98])))}}}
- const Lw=nrm(add(add(mul(camR,-.55),camU,.5),camF,.68));
+  if(dx*dx+dy*dy>1.15)for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){if(x*x+y*y>50)continue;const cl=h3(x,y,3)>.62,lt=x+y*.3<3;px(ex+x,ey+y,u32(cl?(lt?[240,244,250]:[120,124,140]):(lt?[58,111,216]:[26,48,98])))}}}
  const cosFP=Math.cos(FP*D),scanning=anim&&anim.type==='scan',idle=!anim;
- const rings=scans.map(s=>({v:s.v,a:s.i?SIGS[s.i-1].max:-1,b:SIGS[s.i].max<900?SIGS[s.i].max:-1,c:SIGU[s.i]}));
+ const nS=scans.length,rings=scans.flatMap((s,k)=>circlesOf(s).map(c=>({...c,old:k<nS-4}))).concat(clueCircles().map(c=>({...c,old:1})));
  for(let py=GCY-GR;py<GCY+GR;py++){const y=(GCY-py-.5)/GR;
   for(let pxx=GCX-GR;pxx<GCX+GR;pxx++){const x=(pxx+.5-GCX)/GR,rr=x*x+y*y;if(rr>1)continue;const z=Math.sqrt(1-rr);
    const P=[camR[0]*x+camU[0]*y+camF[0]*z,camR[1]*x+camU[1]*y+camF[1]*z,camR[2]*x+camU[2]*y+camF[2]*z];
    const la=Math.asin(clamp(P[2],-1,1))/D,lo=Math.atan2(P[1],P[0])/D;
    const ti=clamp(Math.floor((90-la)*2),0,TH-1)*TW+((Math.floor((lo+180)*2)%TW)+TW)%TW;
-   let v=S[ti]*(.16+.95*Math.max(0,dot(P,Lw)));
-   const fd=dot(P,sV);let inC=fd>cosFP;
+   let v=S[ti]*lightAt(P);
+   const inC=dot(P,lookV)>cosFP;
    if(inC)v=v*1.2+.07;
-   const ci=clamp(Math.floor(90-la),0,179)*360+clamp(Math.floor(lo+180),0,359),ruled=shade&&!POS[ci];
-   const q=qz(v,pxx,py);let c=ruled?RPAL[q]:PAL[q];
+   let c=PAL[qz(v,pxx,py)];
    if(inC&&((pxx+py)&1)&&(scanning||idle))c=mix32(c,CONE,scanning?.6:.3);
    if(rings.length){const thr=.4/Math.max(z,.25);
-    for(const g of rings){const d=Math.acos(clamp(dot(P,g.v),-1,1))/D;if((g.a>0&&Math.abs(d-g.a)<thr)||(g.b>0&&Math.abs(d-g.b)<thr)){c=g.c;break}}}
+    for(const g of rings){if(g.old&&((pxx+py)&1))continue;if(g.dash&&(((pxx>>1)+(py>>1))&1))continue;const d=Math.acos(clamp(dot(P,g.v),-1,1))/D;if(Math.abs(d-g.r)<thr){c=g.c;break}}}
    gb[py*GW+pxx]=c}}
- // scan markers: coloured ring around each scanned point
- for(const s of scans){const[x,y,z]=proj(s.v);if(z<=.05)continue;ringAt(px,x,y,5,SIGU[s.i])}
+ for(const s of scans){const[x,y,z]=proj(s.v);if(z<=.05)continue;ringAt(px,x,y,s.type==='cam'?3:5,u32(scanColor(s)))}
  // orbit path
- const on=cross(sV,vV);
  for(let k=0;k<180;k++){if(k%3)continue;const th=k*2*D,q=mul(add(mul(sV,Math.cos(th)),vV,Math.sin(th)),ALT);if(!visible(q))continue;const[x,y]=proj(q);px(x,y,u32([138,127,176]))}
- // target marker
+ // planned route
+ if(curPlan&&target&&!anim&&curPlan.segs.length){let i=0;segPoints(curPlan.segs,2,p=>{if(i++%2)return;const q=mul(p,ALT);if(!visible(q))return;const[x,y]=proj(q);px(x,y,u32(HOT))})}
  if(target){const tv=V(...target),[x,y,z]=proj(tv);if(z>0&&Math.floor(time*3)%2===0){for(let k=2;k<=4;k++){px(x+k,y,u32(HOT));px(x-k,y,u32(HOT));px(x,y+k,u32(HOT));px(x,y-k,u32(HOT))}}}
- // rover beacon
  if(st&&st.over){const[x,y,z]=proj(roverV);if(z>0){const b=Math.floor(time*4)%2;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)px(x+dx,y+dy,b?u32([255,255,255]):u32(HOT));ringAt(px,x,y,4+Math.floor(time*6)%4,u32(HOT))}}
- // cone
+ // cone from satellite to the looked-at spot
  const sp=mul(sV,ALT),[sx,sy]=proj(sp);
- {const e1=nrm(cross(sV,Math.abs(sV[2])<.9?[0,0,1]:[1,0,0])),e2=cross(sV,e1),pts=[[sx,sy]];
-  for(let k=0;k<24;k++){const t=k/24*Math.PI*2,q=add(mul(sV,Math.cos(FP*D)),add(mul(e1,Math.cos(t)),e2,Math.sin(t)),Math.sin(FP*D)),[x,y,z]=proj(q);if(z>-.05)pts.push([x,y])}
+ {const e1=nrm(cross(lookV,Math.abs(lookV[2])<.9?[0,0,1]:[1,0,0])),e2=cross(lookV,e1),pts=[[sx,sy]];
+  for(let k=0;k<24;k++){const t=k/24*Math.PI*2,q=add(mul(lookV,Math.cos(FP*D)),add(mul(e1,Math.cos(t)),e2,Math.sin(t)),Math.sin(FP*D)),[x,y,z]=proj(q);if(z>-.05)pts.push([x,y])}
   if(pts.length>3){const h=hull(pts);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of h){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
    const str=scanning?.55:anim?.18:.32;
    for(let y=Math.floor(y0);y<=y1;y++)for(let x=Math.floor(x0);x<=x1;x++){if((x+y)&1)continue;let ins=true;
     for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length];if((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0])<0){ins=false;break}}
     if(ins&&x>=0&&y>=0&&x<GW&&y<GH)gb[y*GW+x]=mix32(gb[y*GW+x],CONE,str)}}}
- // satellite
  const bob=Math.round(Math.sin(time*2)*.6);
  for(let r=0;r<SAT.length;r++)for(let c=0;c<SAT[r].length;c++){const ch=SAT[r][c];if(ch!=='.')px(sx-6+c,sy-2+r+bob,SATC[ch])}
  gctx.putImageData(gimg,0,0);
@@ -566,79 +676,172 @@ const ROV=["...w.....","...w.KKK.","WWWWWWWW.","WSSSSSSW.",".o.o.o.o."];
 const ROVC={w:u32([220,220,230]),K:u32([255,255,255]),W:u32([236,228,218]),S:u32([90,96,120]),o:u32([30,28,36])};
 function feedLocal(p,g,up,right){const d=add(p,g,-dot(p,g));return[FW/2+dot(d,right)/FK,FW/2-dot(d,up)/FK]}
 function drawFeed(){
- const g=sV,up=vV,right=cross(up,g),key=g.join()+up.join();
+ const g=lookV,up=nrm(add(vV,g,-dot(vV,g))),right=cross(up,g),key=g.join()+up.join();
  if(key!==fkey||!fcache){
   fkey=key;fcache=new Uint32Array(FW*FW);
   for(let y=0;y<FW;y++)for(let x=0;x<FW;x++){
    const p=nrm(add(add(g,right,(x+.5-FW/2)*FK),up,(FW/2-y-.5)*FK)),la=Math.asin(clamp(p[2],-1,1))/D,lo=Math.atan2(p[1],p[0])/D;
    let v=samp(la,lo);v=v*(1+micro(la,lo,4,.55,7)+.7*micro(la,lo,12,.5,31))+(vn(p[0]*700,p[1]*700,p[2]*700)-.5)*.09;
-   fcache[y*FW+x]=PAL[qz(clamp(v*1.05,0,1),x,y)]}
+   fcache[y*FW+x]=PAL[qz(clamp(v*lightAt(p),0,1),x,y)]}
  }
  fb.set(fcache);
  const travel=anim&&(anim.type==='travel'||anim.type==='reveal'),scanning=anim&&anim.type==='scan';
  if(travel)for(let i=0;i<fb.length;i++){if(((i/FW)|0)&1)fb[i]=mix32(fb[i],[0,0,0],.35);if(Math.random()<.04)fb[i]=PAL[(Math.random()*NP)|0]}
  const fp=(x,y,c)=>{x|=0;y|=0;if(x>=0&&y>=0&&x<FW&&y<FW)fb[y*FW+x]=c};
- // apollo sites
- for(const[n,la,lo]of SITES){const s=V(la,lo);if(dot(s,g)<Math.cos(9*D))continue;const[x,y]=feedLocal(s,g,up,right);fp(x,y,u32([255,255,255]));fp(x+1,y,u32([255,255,255]))}
- // tracks
- const last=scans[scans.length-1];
- if(!anim&&last&&last.dir>=0&&ang(last.v,g)<.3){const[rx,ry]=feedLocal(roverV,g,up,right),dx=rx-FW/2,dy=ry-FW/2,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
-  for(let t=4;t<80;t+=1){if(t%4===3)continue;const wob=Math.sin(t*.15)*1.5;fp(FW/2+ux*t-uy*(2+wob),FW/2+uy*t+ux*(2+wob),PAL[1]);fp(FW/2+ux*t+uy*(2-wob),FW/2+uy*t-ux*(2-wob),PAL[1])}}
- // rover
- if(st&&(st.over||(last&&last.i===0))&&ang(roverV,g)<8){const[rx,ry]=feedLocal(roverV,g,up,right);
-  const hot=u32(HOT);
+ if(st&&st.over&&ang(roverV,g)<8){const[rx,ry]=feedLocal(roverV,g,up,right),hot=u32(HOT);
   for(let w=0;w<2;w++){const ph=((time*.8+w*.5)%1),pr=6+ph*16,n=Math.round(pr*5);
    for(let k=0;k<n;k++){if(ph>.55&&k%2)continue;const t=k/n*Math.PI*2;fp(rx+Math.cos(t)*pr,ry+Math.sin(t)*pr,mix32(hot,[30,28,36],ph*.6))}}
   for(let r=0;r<ROV.length;r++)for(let c=0;c<ROV[r].length;c++){const ch=ROV[r][c];if(ch!=='.')fp(rx-4+c,ry-3+r,ROVC[ch])}
   if(Math.floor(time*3)%2)fp(rx-1,ry-4,hot)}
- // scan sweep
  if(scanning){const sy=Math.floor(anim.t/anim.dur*FW);for(let y=0;y<FW;y++)for(let x=0;x<FW;x++){if(y>sy)fb[y*FW+x]=mix32(fb[y*FW+x],[7,6,11],.55);else if(y===sy||y===sy-1)fb[y*FW+x]=mix32(fb[y*FW+x],CONE,.8)}}
- // reticle and footprint
  const rc=u32(CONE),R=FP/12*FW;
  for(let k=0;k<64;k++){if(k%2)continue;const t=k/64*Math.PI*2;fp(FW/2+Math.cos(t)*R,FW/2+Math.sin(t)*R,rc)}
  for(const[cx,cy,sx,sy]of[[6,6,1,1],[FW-7,6,-1,1],[6,FW-7,1,-1],[FW-7,FW-7,-1,-1]])for(let k=0;k<9;k++){fp(cx+sx*k,cy,rc);fp(cx,cy+sy*k,rc)}
  fp(FW/2,FW/2,rc);fp(FW/2-2,FW/2,rc);fp(FW/2+2,FW/2,rc);fp(FW/2,FW/2-2,rc);fp(FW/2,FW/2+2,rc);
  fctx.putImageData(fimg,0,0);
  fctx.font='8px Silkscreen, monospace';fctx.textBaseline='top';
- const[la,lo]=LL(g);
- fctx.fillStyle='#07060bcc';fctx.fillRect(0,FW-11,FW,11);fctx.fillRect(0,0,44,11);
+ const[la,lo]=LL(g),dl=lit(g);
+ fctx.fillStyle='#07060bcc';fctx.fillRect(0,FW-11,FW,11);fctx.fillRect(0,0,44,11);fctx.fillRect(FW-34,FW-22,34,11);
  fctx.fillStyle='#dff0ff';fctx.fillText(fmtLL(la,lo),3,FW-10);fctx.fillText('CAM-1',3,1);
+ fctx.fillStyle=dl?'#ffe08a':'#8fb4ff';fctx.fillText(dl?'DAY':'NIGHT',FW-32,FW-21);
  if(Math.floor(time*2)%2){fctx.fillStyle='#ff6b4a';fctx.fillRect(FW-20,3,4,4);fctx.fillText('REC',FW-15,1)}
+}
+
+/* ================= rendering: hi-res close-up ================= */
+const hrc=$('hr'),hctx=hrc.getContext('2d'),HW=256,HH=160,HCX=128,HCY=80,HSD=.04,HS=HSD*D,HRAD=FP/HSD;
+const himg=hctx.createImageData(HW,HH),hb=new Uint32Array(himg.data.buffer);
+const OBJN={boulder:'a boulder',blocky:'a blocky boulder',crater:'a small fresh crater',rolled:'a boulder that rolled downhill',debris:'old impact debris',wreck:'a piece of an old crashed probe'};
+const ROVM=["..m......","..m.PPPP.","BBBBBBBB.","BSSSSSSB.",".w.w.w.w."];
+const LANDM=[".GGG.","GgGgG","GGGGG","l.l.l"];
+function hiObjects(L,rv){
+ const[la0,lo0]=LL(L),CS=.6,cl=Math.max(.2,Math.cos(la0*D)),R=FP+.6,objs=[];
+ for(let cj=Math.floor((la0-R)/CS);cj<=Math.floor((la0+R)/CS);cj++)
+  for(let ci=Math.floor((lo0-R/cl)/CS);ci<=Math.floor((lo0+R/cl)/CS);ci++){
+   const cw=((ci%600)+600)%600;if(h3(cw,cj,901)>.34)continue;
+   const p=V((cj+h3(cw,cj,902))*CS,(ci+h3(cw,cj,903))*CS);
+   if(ang(p,L)>FP-.15||(rv&&ang(p,rv)<.35))continue;
+   const u=h3(cw,cj,904),kind=u<.28?'boulder':u<.46?'blocky':u<.62?'crater':u<.76?'rolled':u<.88?'wreck':'debris';
+   objs.push({id:cw+','+cj,p,kind,a:h3(cw,cj,905),b:h3(cw,cj,906)})}
+ for(const[n,la,lo]of SITES){const p=V(la,lo);if(ang(p,L)<FP-.1)objs.push({id:'site:'+n,p,kind:'lander',site:n,a:.5,b:.5})}
+ return objs;
+}
+function trackPts(t){
+ const pts=[];
+ if(st.hard)for(let k=0;k<=Math.min(t,80);k++)pts.push(roverAt(t-k));else pts.push(V(...st.rover));
+ const r=rng(hashStr('trk:'+st.seed));let p=pts[pts.length-1],h=r()*360;
+ for(let k=pts.length;k<95;k++){h+=(r()-.5)*38;const e=nrm(cross([0,0,1],p)),n=cross(p,e),dir=add(mul(e,Math.sin(h*D)),n,Math.cos(h*D)),s=.026*D;p=nrm(add(mul(p,Math.cos(s)),dir,Math.sin(s)));pts.push(p)}
+ return pts;
+}
+function hrMsg(t){$('hrTxt').textContent=t}
+function openHi(k){
+ const s=scans[k],L=s.v,t=s.t;
+ let e=cross([0,0,1],L);e=Math.hypot(...e)<1e-6?[0,1,0]:nrm(e);const n=cross(L,e);
+ const el=Math.asin(clamp(dot(L,SUNV),-1,1))/D,night=el<0,near=L[0]>0;
+ let sx=dot(SUNV,e),sy=-dot(SUNV,n);const sl=Math.hypot(sx,sy)||1;sx/=sl;sy/=sl;
+ const lx=-dot(SUNV,e)/sl,ly=-dot(SUNV,n)/sl;
+ const toS=p=>[HCX+dot(p,e)/HS,HCY-dot(p,n)/HS];
+ const rv=roverAt(t),inside=ang(rv,L)<FP-.12;
+ const base=new Uint32Array(HW*HH),objMask=new Uint8Array(HW*HH),shMask=new Uint8Array(HW*HH);
+ const bright=night?(near?.3:.15):.5+.55*Math.min(1,Math.sin(el*D)*2.2),k2=night?.3:el<15?1.7:el<40?1.1:.5;
+ for(let y=0;y<HH;y++)for(let x=0;x<HW;x++){
+  const p=nrm(add(add(L,e,(x+.5-HCX)*HS),n,(HCY-y-.5)*HS)),la=Math.asin(clamp(p[2],-1,1))/D,lo=Math.atan2(p[1],p[0])/D;
+  const rel=micro(la,lo,1.5,.5,7,lx,ly)+.7*micro(la,lo,4,.5,31,lx,ly)+.4*micro(la,lo,10,.45,57,lx,ly);
+  let v=samp(la,lo)*bright*(1+k2*rel)+(h3(x,y,k*7+3)-.5)*(night?.16:.05);
+  if(Math.hypot(x+.5-HCX,y+.5-HCY)>HRAD)v*=.4;
+  base[y*HW+x]=PAL[qz(clamp(v,0,1),x,y)]}
+ const inC=(x,y)=>Math.hypot(x-HCX,y-HCY)<HRAD;
+ const tv=night?(near?.22:.12):el<25?.7:el<50?.4:.14;
+ const darken=(x,y,a)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<HW&&y<HH&&inC(x,y))base[y*HW+x]=mix32(base[y*HW+x],[16,14,20],a)};
+ const line=(x0,y0,x1,y1,offs,a)=>{const L2=Math.hypot(x1-x0,y1-y0)||1,ux=(x1-x0)/L2,uy=(y1-y0)/L2;for(let q=0;q<=L2;q+=.7){if(Math.floor(q*1.4)%3===2)continue;const X=x0+ux*q,Y=y0+uy*q;for(const o of offs)darken(X-uy*o,Y+ux*o,a)}};
+ const objs=hiObjects(L,inside?rv:null).map(o=>{const[x,y]=toS(o.p);return{...o,x:Math.round(x),y:Math.round(y),name:o.site?`the ${o.site} lander`:OBJN[o.kind]}});
+ let rov=null;
+ if(inside){const[x,y]=toS(rv);rov={x:Math.round(x),y:Math.round(y),rover:1,name:ROVER};
+  const pts=trackPts(t).map(toS);for(let i=1;i<pts.length;i++)line(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],[-1.4,1.4],tv*(1-.85*i/pts.length))}
+ for(const o of objs)if(o.kind==='rolled'){const a=o.b*Math.PI*2,len=14+o.a*22;line(o.x+Math.cos(a)*2,o.y+Math.sin(a)*2,o.x+Math.cos(a)*len,o.y+Math.sin(a)*len,[0],tv)}
+ const mask=o=>{const m=[];
+  if(o.rover){ROVM.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')m.push([i-4,j-2,ch])}));return{m,h:3}}
+  if(o.kind==='lander'){LANDM.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')m.push([i-2,j-2,ch])}));return{m,h:4}}
+  if(o.kind==='boulder'||o.kind==='rolled'){const R=o.kind==='rolled'?1.2+o.a:1.4+o.a*2.2;for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const rr=R*(1+.22*Math.sin(Math.atan2(dy,dx)*3+o.b*6));if(Math.hypot(dx,dy)<=rr)m.push([dx,dy,.5+.32*(dx*sx+dy*sy)/R])}return{m,h:R}}
+  if(o.kind==='blocky'){const w=3+Math.round(o.a*3),hh=2+Math.round(o.b*2);for(let dy=0;dy<hh;dy++)for(let dx=0;dx<w;dx++){const X=dx-(w>>1),Y=dy-(hh>>1);m.push([X,Y,.5+.45*(X*sx+Y*sy)/w])}return{m,h:2.5}}
+  if(o.kind==='wreck'){const w=5+Math.round(o.a*2);for(let dy=0;dy<3;dy++)for(let dx=0;dx<w;dx++){if(dy===0&&(dx+Math.round(o.b*3))%3===0)continue;m.push([dx-(w>>1),dy-1,dy===1?.82:(dx%2?.6:.4)])}return{m,h:2}}
+  if(o.kind==='debris'){for(const[dx,dy]of[[0,0],[1,0],[-1,1],[2,1]].slice(0,2+Math.floor(o.a*3)))m.push([dx,dy,.95]);return{m,h:1}}
+  const R=2+o.a*3;for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){const d=Math.hypot(dx,dy);if(d>R+.5)continue;const s2=(dx*sx+dy*sy)/(d||1);m.push([dx,dy,d>R-1?(s2>0?.85:.5):(s2>0?.12:.62)])}return{m,h:0}};
+ const all=objs.concat(rov?[rov]:[]).map(o=>({o,...mask(o)}));
+ for(const{o,m}of all)for(const[dx,dy]of m){const X=o.x+dx,Y=o.y+dy;if(X>=0&&Y>=0&&X<HW&&Y<HH)objMask[Y*HW+X]=1}
+ if(!night)for(const{o,m,h}of all){if(!h)continue;const len=clamp(h/Math.tan(Math.max(el,3)*D),1,18);
+  for(const[dx,dy]of m)for(let q=1;q<=len;q+=.7){const X=Math.round(o.x+dx-sx*q),Y=Math.round(o.y+dy-sy*q);if(X>=0&&Y>=0&&X<HW&&Y<HH&&!objMask[Y*HW+X])shMask[Y*HW+X]=1}}
+ for(let i=0;i<HW*HH;i++)if(shMask[i])base[i]=mix32(base[i],[14,12,18],.8);
+ const ob=night?(near?.34:.2):.78+.32*Math.min(1,Math.sin(el*D)*2);
+ const f=(rgb,s)=>u32([rgb[0]*s,rgb[1]*s,rgb[2]*s]);
+ const CH={m:.62,B:.72,S:.5,w:.12,l:.45};
+ for(const{o,m}of all)for(const[dx,dy,c]of m){const X=o.x+dx,Y=o.y+dy;if(X<0||Y<0||X>=HW||Y>=HH)continue;let col;
+  if(typeof c==='number')col=PAL[qz(clamp(c*ob,0,1),X,Y)];
+  else if(c==='P')col=f([60,64,84],Math.min(1,ob*1.1));
+  else if(c==='G')col=f([200,158,66],ob);else if(c==='g')col=f([255,214,120],ob);
+  else col=PAL[qz(clamp(CH[c]*ob,0,1),X,Y)];
+  base[Y*HW+X]=col}
+ hr={k,L,e,n,rv,objs,rov,base,el,night,near,sx,sy};
+ const light=night?(near?'Night here, lit only by earthshine. Look for a slow blinking heater light.':'Far-side night: nearly black. Look for a slow blinking heater light.'):el<20?`Sun ${Math.round(el)}° up: long shadows, wheel tracks show up well.`:el<50?`Sun ${Math.round(el)}° up: medium shadows.`:`Sun ${Math.round(el)}° up: flat light, shapes are hard to read.`;
+ $('hrTag').textContent=`HI-RES · SCAN #${k+1} · 90 KM CIRCLE`;
+ hrMsg(st.over===1?`${ROVER} found.`:`Click ${ROVER}. A wrong pick costs ${MISS} min. ${light}`);
+ $('hires').hidden=false;openMap(false);ui();
+}
+function closeHi(){if(!hr)return;hr=null;$('hires').hidden=true;if(st&&!st.over&&left()<MINCOST-.01)finish(2);ui()}
+function drawHi(){
+ if(!hr)return;hb.set(hr.base);
+ const put=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<HW&&y<HH)hb[y*HW+x]=c};
+ const cc=u32(CONE);for(let q=0;q<180;q++){if(q%2)continue;const a=q/180*Math.PI*2;put(HCX+Math.cos(a)*HRAD,HCY+Math.sin(a)*HRAD,cc)}
+ if(!hr.night){const X=clamp(HCX+hr.sx*(HRAD+14),6,HW-7),Y=clamp(HCY+hr.sy*(HRAD+14),6,HH-7),sun=u32([255,224,138]);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)put(X+dx,Y+dy,sun);for(let k=2;k<=3;k++){put(X+k,Y,sun);put(X-k,Y,sun);put(X,Y+k,sun);put(X,Y-k,sun)}}
+ if(hr.rov&&hr.night&&(time%2.5)<.5){put(hr.rov.x-2,hr.rov.y-2,u32([255,70,60]));put(hr.rov.x-2,hr.rov.y-3,u32([150,40,40]))}
+ const red=u32(HOT);
+ for(const p of st.picks){if(p.k!==hr.k)continue;
+  if(p.id==='rover'&&hr.rov){if(Math.floor(time*4)%2)ringAt(put,hr.rov.x,hr.rov.y,7,red);continue}
+  const o=hr.objs.find(o=>o.id===p.id);if(!o)continue;for(let q=-3;q<=3;q++){put(o.x+q,o.y+q,red);put(o.x+q,o.y-q,red)}}
+ hctx.putImageData(himg,0,0);
+ hctx.font='8px Silkscreen, monospace';hctx.textBaseline='top';hctx.fillStyle='#dff0ff';hctx.textAlign='center';hctx.fillText('N',HCX,HCY-HRAD-10>0?HCY-HRAD-10:1);hctx.textAlign='left';
 }
 
 /* ================= rendering: map ================= */
 const mp=$('mp'),mctx=mp.getContext('2d'),mcache=document.createElement('canvas');mcache.width=360;mcache.height=180;
 const mcx=mcache.getContext('2d'),mimg=mcx.createImageData(360,180),mb=new Uint32Array(mimg.data.buffer);
 function buildMap(){
- const rings=scans.map(s=>({v:s.v,a:s.i?SIGS[s.i-1].max:-1,b:SIGS[s.i].max<900?SIGS[s.i].max:-1,c:SIGU[s.i]}));
- for(let j=0;j<180;j++)for(let i=0;i<360;i++){const k=j*360+i;
-  let q=qz(clamp(S1[k]*1.08,0,1),i,j);if((j%30===0||i%30===0)&&((i+j)&1))q=Math.min(NP-1,q+1);
-  let c=shade&&!POS[k]?((i+j)%5===0?HATCH:RPAL[q]):PAL[q];
+ const rings=scans.flatMap(circlesOf).concat(clueCircles()),TERM=u32([235,195,110]);
+ for(let j=0;j<180;j++)for(let i=0;i<360;i++){const k=j*360+i,v=[V1[k*3],V1[k*3+1],V1[k*3+2]],sd=dot(v,SUNV);
+  let q=qz(clamp(S1[k]*1.08*(sd>0?.82+.3*Math.min(1,sd*3):.5),0,1),i,j);if((j%30===0||i%30===0)&&((i+j)&1))q=Math.min(NP-1,q+1);
+  let c=PAL[q];
+  if(Math.abs(sd)/Math.max(.03,Math.cos((89.5-j)*D))<.009&&((i+j)&1))c=TERM;
   if((i===90||i===270)&&(j&2))c=u32([120,110,160]);
-  const v=[V1[k*3],V1[k*3+1],V1[k*3+2]];
-  for(const g of rings){const d=Math.acos(clamp(dot(v,g.v),-1,1))/D,e=Math.min(g.a>0?Math.abs(d-g.a):99,g.b>0?Math.abs(d-g.b):99);if(e<.75){c=g.c;break}if(e<1.4){c=OUT;break}}
+  for(const g of rings){if(g.dash&&(((i>>1)+(j>>1))&1))continue;const d=Math.acos(clamp(dot(v,g.v),-1,1))/D,e=Math.abs(d-g.r);if(e<.75){c=g.c;break}if(e<1.4){c=OUT;break}}
   mb[k]=c}
- const mput=(x,y,c)=>{x=((x%360)+360)%360;if(y>=0&&y<180)mb[y*360+x]=c};
- for(const s of scans)ringAt(mput,s.lo+180,90-s.la,4,SIGU[s.i]);
- for(const[n,la,lo]of SITES){const i=Math.floor(lo+180),j=Math.floor(90-la);mb[j*360+i]=u32([255,255,255])}
+ const mput=(x,y,c)=>{x=((Math.round(x)%360)+360)%360;y=Math.round(y);if(y>=0&&y<180)mb[y*360+x]=c};
+ for(const s of scans)ringAt(mput,s.lo+180,90-s.la,s.type==='cam'?3:4,u32(scanColor(s)));
+ for(const[n,la,lo]of SITES){mput(lo+180,90-la,u32([255,255,255]))}
+ {const sun=u32([255,224,138]),x=st.sun+180,y=90;for(let k=-3;k<=3;k++){mput(x+k,y,sun);mput(x,y+k,sun)}}
+ {const ec=u32([90,150,240]);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)mput(180+dx,90+dy,ec)}
  mcx.putImageData(mimg,0,0);
  if(labels&&mapOpen){mcx.font='8px Silkscreen, monospace';mcx.textAlign='center';mcx.textBaseline='middle';
   for(const[n,la,lo]of LABELS){const x=lo+180,y=90-la;mcx.fillStyle='#07060b';mcx.fillText(n,x+1,y+1);mcx.fillStyle=n===n.toUpperCase()?'#e6ddd2':'#bfb5b3';mcx.fillText(n,x,y)}
-  mcx.fillStyle='#8a7fb0';mcx.textAlign='left';mcx.fillText('FAR SIDE',4,174);mcx.textAlign='right';mcx.fillText('FAR SIDE',356,174);mcx.textAlign='center';mcx.fillText('NEAR SIDE',180,174)}
+  mcx.fillStyle='#8a7fb0';mcx.textAlign='left';mcx.fillText('FAR SIDE',4,174);mcx.textAlign='right';mcx.fillText('FAR SIDE',356,174);mcx.textAlign='center';mcx.fillText('NEAR SIDE',180,174);
+  mcx.fillStyle='#ffe08a';mcx.fillText('SUN',((st.sun+180)%360+360)%360,82);mcx.fillStyle='#8fb4ff';mcx.fillText('EARTH',180,99)}
  mcx.font='8px Silkscreen, monospace';mcx.textAlign='left';mcx.textBaseline='middle';
- scans.forEach((s,k)=>{const x=s.lo+180+7,y=90-s.la;mcx.fillStyle='#07060b';mcx.fillRect(x-1,y-5,mcx.measureText(String(k+1)).width+3,10);mcx.fillStyle='rgb('+SIGS[s.i].c+')';mcx.fillText(String(k+1),x,y)});
+ scans.forEach((s,k)=>{const x=s.lo+180+7,y=90-s.la;mcx.fillStyle='#07060b';mcx.fillRect(x-1,y-5,mcx.measureText(String(k+1)).width+3,10);mcx.fillStyle='rgb('+scanColor(s)+')';mcx.fillText(String(k+1),x,y)});
  mapDirty=false;
 }
 function drawMap(){
  if(mapDirty)buildMap();
  mctx.drawImage(mcache,0,0);
- const P=(la,lo)=>[Math.floor(lo+180),Math.floor(90-la)];
- if(anim&&anim.type==='travel'){for(let k=0;k<=60;k++){const th=k/60*anim.a,q=add(mul(anim.s0,Math.cos(th)),cross(anim.n,anim.s0),Math.sin(th)),[la,lo]=LL(q),[x,y]=P(la,lo);if(k%2===0){mctx.fillStyle='#dff0ff';mctx.fillRect(x,y,1,1)}}}
- if(st&&st.over&&st.hard){mctx.fillStyle='#ff6b4a';for(let t=0;t<st.used;t+=4){const[x,y]=P(...LL(roverAt(t)));mctx.fillRect(x,y,1,1)}}
- if(st&&st.over){const[x,y]=P(...LL(roverV));mctx.fillStyle=Math.floor(time*4)%2?'#ffffff':'#ff6b4a';mctx.fillRect(x-2,y-2,5,5)}
- if(target&&Math.floor(time*3)%2===0){const[x,y]=P(...target);mctx.fillStyle='#ff6b4a';mctx.fillRect(x-4,y,3,1);mctx.fillRect(x+2,y,3,1);mctx.fillRect(x,y-4,1,3);mctx.fillRect(x,y+2,1,3)}
- if(hover){const[x,y]=P(...hover);mctx.fillStyle='#dff0ff88';mctx.fillRect(x,y-2,1,5);mctx.fillRect(x-2,y,5,1)}
- const[la,lo]=LL(sV),[x,y]=P(la,lo);mctx.fillStyle='#07060b';mctx.fillRect(x-2,y-2,5,5);mctx.fillStyle='#e2b33c';mctx.fillRect(x-1,y-1,3,3);if(Math.floor(time*2)%2){mctx.fillStyle='#fff0a8';mctx.fillRect(x,y,1,1)}
+ const MP=(la,lo)=>[Math.floor(lo+180),Math.floor(90-la)],dotAt=(p,c)=>{const[x,y]=MP(...LL(p));mctx.fillStyle=c;mctx.fillRect(x,y,1,1)};
+ if(!anim||anim.type!=='reveal'){const n=nOf(),cx=Math.cos(XR*D),sx=Math.sin(XR*D);
+  for(let k=0;k<720;k++){const th=k*.5*D,P=add(mul(sV,Math.cos(th)),vV,Math.sin(th));dotAt(P,k%4<2?'#dff0ff':'#07060b');
+   if(k%6===0){dotAt(add(mul(P,cx),n,sx),'#dff0ffaa');dotAt(add(mul(P,cx),n,-sx),'#dff0ffaa')}}}
+ if(curPlan&&target&&!anim&&curPlan.segs.length){let i=0;segPoints(curPlan.segs,1,p=>{if(i++%2===0)dotAt(p,'#ff6b4a')})}
+ if(st&&st.over&&st.hard){mctx.fillStyle='#ff6b4a';for(let t=0;t<st.used;t+=4){const[x,y]=MP(...LL(roverAt(t)));mctx.fillRect(x,y,1,1)}}
+ if(st&&st.over){const[x,y]=MP(...LL(roverV));mctx.fillStyle=Math.floor(time*4)%2?'#ffffff':'#ff6b4a';mctx.fillRect(x-2,y-2,5,5)}
+ if(target&&Math.floor(time*3)%2===0){const[x,y]=MP(...target);mctx.fillStyle='#ff6b4a';mctx.fillRect(x-4,y,3,1);mctx.fillRect(x+2,y,3,1);mctx.fillRect(x,y-4,1,3);mctx.fillRect(x,y+2,1,3)}
+ if(hover){const[x,y]=MP(...hover);mctx.fillStyle='#dff0ff88';mctx.fillRect(x,y-2,1,5);mctx.fillRect(x-2,y,5,1)}
+ {const[x,y]=MP(...LL(lookV));mctx.strokeStyle='#dff0ff';mctx.lineWidth=1;mctx.strokeRect(x-2.5,y-2.5,5,5)}
+ const[la,lo]=LL(sV),[x,y]=MP(la,lo);mctx.fillStyle='#07060b';mctx.fillRect(x-2,y-2,5,5);mctx.fillStyle='#e2b33c';mctx.fillRect(x-1,y-1,3,3);if(Math.floor(time*2)%2){mctx.fillStyle='#fff0a8';mctx.fillRect(x,y,1,1)}
 }
 
 /* ================= loop ================= */
@@ -646,50 +849,67 @@ let last=0;
 function frame(ts){
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
  if(ready&&st){
-  step(dt);updCam(dt);drawGlobe();drawFeed();drawMap();
+  step(dt);updCam(dt);drawGlobe();drawFeed();drawMap();drawHi();
   const tr=anim&&(anim.type==='travel'||anim.type==='reveal');
-  $('warp').hidden=!tr;if(tr)$('warp').textContent=anim.type==='reveal'?'TIME WARP · REVEALING':'TIME WARP ×'+anim.warp;
-  const[la,lo]=LL(sV);$('locTag').textContent=nameAt(la,lo);
-  $('feedTxt').textContent=tr?'In transit…':anim?'Scanning 90 km circle…':scans.length&&ang(scans[scans.length-1].v,sV)<.3?resultLine(scans[scans.length-1]):'Camera online. Pick a target.';
+  $('warp').hidden=!tr;if(tr)$('warp').textContent=anim.type==='reveal'?'TIME WARP · REVEALING':'TIME WARP ×'+anim.warp+(anim.burn?(anim.seg>=anim.burnSeg?' · NEW ORBIT':' · BURN AHEAD'):'');
+  const[la,lo]=LL(lookV);$('locTag').textContent=nameAt(la,lo)+(lit(lookV)?' · day':' · night');
+  const ls=scans[scans.length-1];
+  $('feedTxt').textContent=tr?'In transit…':anim?INST[anim.inst].n+' scan…':ls&&ang(ls.v,lookV)<.3?resultText(ls):'Camera online. Pick a target.';
   if(anim)ui();
   if(endT>0){endT-=dt;if(endT<=0){endT=0;ui();resultModal()}}
  }
  requestAnimationFrame(frame);
 }
-function resultLine(s){return s.i===0?'Rover found!':SIGS[s.i].label+': '+SIGS[s.i].range+(s.dir>=0?'. Tracks lead '+COMP[s.dir]+'.':'.')}
 
 /* ================= input ================= */
 function globePick(e){const r=gv.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*GW-GCX)/GR,y=(GCY-(e.clientY-r.top)/r.height*GH)/GR,rr=x*x+y*y;
  if(rr>1||!camF)return null;const z=Math.sqrt(1-rr);return LL(add(add(mul(camR,x),camU,y),camF,z))}
 function mapPick(e){const r=mp.getBoundingClientRect();return[clamp(90-(e.clientY-r.top)/r.height*180,-89.9,89.9),clamp((e.clientX-r.left)/r.width*360-180,-179.9,179.9)]}
 gv.addEventListener('click',e=>{const p=globePick(e);if(p)select(...p)});
-gv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const p=globePick(e);hover=p;if(p&&!target)showInfo(...p,false)});
+gv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||anim)return;const p=globePick(e);hover=p;if(p&&!target)showInfo(...p,false)});
 const mini=$('mini');
 function openMap(o){mini.classList.toggle('open',o);mapOpen=o;mapDirty=true;if(!o)hover=null}
 mp.addEventListener('click',e=>{if(!mini.classList.contains('open')){openMap(true);return}select(...mapPick(e))});
 $('mClose').onclick=()=>openMap(false);
-mp.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!mini.classList.contains('open'))return;hover=mapPick(e);if(!target)showInfo(...hover,false)});
+mp.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!mini.classList.contains('open')||anim)return;hover=mapPick(e);if(!target)showInfo(...hover,false)});
 for(const el of[gv,mp])el.addEventListener('pointerleave',()=>{hover=null;if(!target)ui()});
+hrc.addEventListener('click',e=>{
+ if(!hr||!st)return;if(st.over){return}
+ const r=hrc.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*HW,y=(e.clientY-r.top)/r.height*HH;
+ if(Math.hypot(x-HCX,y-HCY)>HRAD+2){hrMsg('That is outside the scan circle.');return}
+ let best=null,bd=6;for(const o of hr.objs.concat(hr.rov?[hr.rov]:[])){const d=Math.hypot(x-o.x,y-o.y);if(d<bd){bd=d;best=o}}
+ if(!best){hrMsg('Nothing there, just regolith.');return}
+ pick(best);
+});
+$('hrClose').onclick=closeHi;
+$('bImg').onclick=()=>{const k=lastCam();if(k>=0)openHi(k)};
 $('bGo').onclick=fly;
 $('bQuit').onclick=()=>{if(st&&!st.over&&!anim){target=null;finish(2)}};
 $('bHelp').onclick=help;
+for(const b of document.querySelectorAll('#tools .chip'))b.onclick=()=>setInst(b.dataset.i);
+for(const b of document.querySelectorAll('#route .chip'))b.onclick=()=>{routeFast=b.dataset.r==='1';for(const c of document.querySelectorAll('#route .chip'))c.classList.toggle('on',c===b);if(target)showInfo(...target,true);mapDirty=true};
 $('mDaily').onclick=()=>{if(!anim)loadMode('daily')};
 $('mPrac').onclick=()=>{if(!anim)loadMode('practice',st&&st.mode==='practice'&&!!st.over)};
 $('mHard').onclick=()=>{if(!anim)loadMode('hard',st&&st.mode==='hard'&&!!st.over)};
 $('tLab').onchange=e=>{labels=e.target.checked;mapDirty=true};
-$('tShade').onchange=e=>{shade=e.target.checked;mapDirty=true};
-addEventListener('keydown',e=>{if(e.key==='Enter'&&$('modal').hidden&&target&&!anim){e.preventDefault();fly()}if(e.key==='Escape'){if(!$('modal').hidden){if(st&&st.briefed)closeModal()}else openMap(false)}});
+addEventListener('keydown',e=>{
+ if(!$('modal').hidden){if(e.key==='Escape'&&st&&st.briefed)closeModal();return}
+ if(e.target&&e.target.tagName==='INPUT')return;
+ if(e.key==='Enter'&&!anim&&!hr){e.preventDefault();fly()}
+ else if(e.key==='Escape'){if(hr)closeHi();else openMap(false)}
+ else if('1234'.includes(e.key)&&e.key.length===1&&!anim)setInst(['radio','thermal','radar','cam'][+e.key-1]);
+});
 $('modal').addEventListener('click',e=>{if(e.target===$('modal')&&st&&st.briefed)closeModal()});
 
 /* ================= boot ================= */
-$('bat').innerHTML='<i></i>'.repeat(20);
-$('mLeg').innerHTML=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.k==='none'?'No signal':s.label.replace(' signal','')} ${s.range}</span>`).join('');
+$('bat').innerHTML='<i></i>'.repeat(20);$('fuel').innerHTML='<i></i>'.repeat(20);
+$('mLeg').innerHTML=LEGS.radio();
 function boot(data){
  requestAnimationFrame(frame);
  setTimeout(()=>{
   buildMoon();
   const s=data&&data.st;
-  if(s&&s.v===1&&s.rover){st=s;derive();tabs(s.mode);if(st.over)endT=.01;else if(!st.briefed)brief()}
+  if(s&&s.v===2&&s.rover){st=s;derive();tabs(s.mode);if(st.over)endT=.01;else if(!st.briefed)brief()}
   else{let m='daily';try{m=localStorage.getItem('lostrover:mode')||'daily'}catch(e){}loadMode(['practice','hard'].includes(m)?m:'daily')}
   $('loading').hidden=true;ready=true;
   document.fonts?.load('8px Silkscreen, monospace').then(()=>{mapDirty=true});
