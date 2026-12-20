@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost Rover</title>
+<meta name="claude:search" content="Lost Rover is a pixel-art deduction game set on the real Moon. You steer an orbiting satellite whose camera sees one small circle at a time, time-warp around the Moon to each spot you pick, and use signal-strength rings and rover tracks to find a silent rover before its battery runs out. Daily puzzle and practice modes, similar to geography guessing games like Farflung and Wordle-style deduction.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0a10;--panel:#16141d;--edge:#3a3550;--ink:#ece4da;--dim:#9d95a8;--hot:#ff6b4a;--cone:#dff0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.25 VT323,ui-monospace,monospace;overflow-x:clip;
+ background-image:radial-gradient(#ffffff22 1px,transparent 1px),radial-gradient(#ffffff14 1px,transparent 1px);background-size:53px 61px,29px 37px;background-position:0 0,13px 19px}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+h1,h2,h3,.lab,button,.tag,label{font-family:Silkscreen,monospace}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin:0;letter-spacing:1px}
+h1 span{color:var(--hot)}
+h2{font-size:clamp(20px,3.4vw,28px);line-height:1.1;margin:0 0 10px;color:var(--ink)}
+h3{font-size:13px;margin:0 0 6px;color:var(--dim);font-weight:400}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.sub{margin:6px 0 16px;color:var(--dim)}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+.px{background:var(--panel);box-shadow:0 -4px 0 0 var(--edge),0 4px 0 0 var(--edge),-4px 0 0 0 var(--edge),4px 0 0 0 var(--edge);margin:4px;padding:10px}
+button{font-size:13px;min-height:44px;padding:8px 16px;border:0;cursor:pointer;color:#1a1016;background:var(--hot);box-shadow:inset -4px -4px 0 #b8432c,inset 4px 4px 0 #ff9a80}
+button:active{box-shadow:inset 4px 4px 0 #b8432c}
+button:disabled,button.ghost:disabled{background:#4a4458;color:#8d859a;box-shadow:inset -4px -4px 0 #2f2a3b;cursor:not-allowed}
+button.ghost,.tab{background:var(--panel);color:var(--ink);box-shadow:inset -4px -4px 0 #0e0d13,inset 4px 4px 0 #4a4560}
+.tab.on{background:var(--ink);color:#1a1016;box-shadow:inset -4px -4px 0 #a79f97}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
+.hud{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px 18px;align-items:end;margin-bottom:14px}
+.hud b{font:400 26px/1 VT323,monospace;display:block}
+.lab{font-size:11px;color:var(--dim);display:block;margin-bottom:4px}
+.batrow{display:flex;align-items:center;gap:10px}
+.bat{display:flex;gap:2px;flex:1;padding:3px;background:#0b0a10;box-shadow:0 0 0 2px var(--edge)}
+.bat i{flex:1;height:16px;background:#2a2633}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
+.view{position:relative;padding:0;overflow:hidden;background:#07060b}
+canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation}
+#gv{aspect-ratio:8/5;cursor:crosshair}
+.tag{position:absolute;font-size:11px;padding:4px 8px;background:#07060bcc;color:var(--cone)}
+#warp{top:10px;left:10px;color:#1a1016;background:var(--cone);animation:blink .6s steps(2) infinite}
+#locTag{bottom:10px;left:10px;color:var(--ink)}
+#hint{top:10px;right:10px;color:var(--dim)}
+@keyframes blink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#warp{animation:none}}
+.side{display:grid;gap:14px}
+.feed{padding:6px}
+#cf{aspect-ratio:1}
+.feed p{margin:4px 2px 0;font-size:17px;color:var(--dim)}
+ul,ol{margin:0;padding:0;list-style:none}
+#known li,#log li{display:flex;gap:8px;align-items:baseline;font-size:18px;line-height:1.15;padding:3px 0}
+#log{max-height:300px;overflow:auto}
+.sq{flex:none;width:12px;height:12px;display:inline-block;transform:translateY(1px)}
+#log small{display:block;color:var(--dim);font-size:16px}
+.stage{position:relative}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px 12px;border-top:4px solid var(--edge)}
+.ctrl #info{margin:0;flex:1 1 300px}
+.ctrl #info:empty{display:none}
+.ctrl .legend{margin:0;flex:1 1 100%;font-size:17px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.mini{position:absolute;right:10px;bottom:10px;width:34%;background:#07060b;box-shadow:0 0 0 2px var(--edge),0 0 0 5px #07060b;cursor:zoom-in;z-index:2}
+.mini #mp{cursor:zoom-in}
+.mtag{position:absolute;left:0;bottom:0;font:10px Silkscreen,monospace;padding:3px 6px;background:#07060bcc;color:var(--cone);pointer-events:none}
+.mhead{display:none}
+.mini.open{left:10px;top:10px;right:10px;bottom:auto;width:auto;padding:8px;cursor:default;z-index:3;background:#0b0a10f2}
+.mini.open #mp{cursor:crosshair}
+.mini.open .mtag{display:none}
+.mini.open .mhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:6px}
+.mhead h3{margin:0 auto 0 0}
+.mhead button{min-height:36px;padding:6px 12px;font-size:11px}
+@media(max-width:600px){.mini{width:42%}.mini.open{left:4px;right:4px;top:4px;padding:6px}.mhead h3{display:none}}
+.legend i{width:14px;height:14px;box-shadow:0 0 0 2px #07060b}
+.maphead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-bottom:8px}
+.maphead h3{margin:0;margin-right:auto}
+.maphead{margin-bottom:6px}
+label{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
+#mp{aspect-ratio:2/1;cursor:crosshair}
+#info b{color:var(--cone);font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.modal{position:fixed;inset:0;background:#07060bd9;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal[hidden]{display:none}
+.card{max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+.card p{margin:0 0 12px}
+.card ul{margin:0 0 14px}
+.card li{padding:3px 0 3px 18px;position:relative}
+.card li::before{content:"";position:absolute;left:2px;top:9px;width:8px;height:8px;background:var(--hot)}
+.card pre{font:20px/1.2 VT323,monospace;background:#0b0a10;padding:10px;margin:0 0 14px;white-space:pre-wrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px;margin:0 0 14px;font-size:18px}
+.legend span{display:flex;gap:8px;align-items:center}
+.loading[hidden],.tag[hidden]{display:none}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:13px Silkscreen,monospace;color:var(--dim)}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.feed{grid-row:span 2}.hud{grid-template-columns:1fr 1fr}.hud>div:first-child{grid-column:1/-1}}
+@media(max-width:480px){.side{grid-template-columns:minmax(0,1fr)}.feed{grid-row:auto}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>LOST <span>ROVER</span></h1>
+    <nav>
+      <button class="tab on" id="mDaily">Daily</button>
+      <button class="tab" id="mPrac">Practice</button>
+      <button class="tab" id="mHard">Hard</button>
+      <button class="tab" id="bHelp">How to play</button>
+    </nav>
+  </div>
+  <p class="sub">A rover has gone silent somewhere on the real Moon. Steer the orbiter, scan, and find it before the battery dies.</p>
+
+  <section class="hud px">
+    <div><span class="lab">Rover battery</span><div class="batrow"><div class="bat" id="bat"></div><b id="batT">100%</b></div></div>
+    <div><span class="lab">Mission clock</span><b id="clock">T+0:00</b></div>
+    <div><span class="lab">Scans</span><b id="nScan">0</b></div>
+    <div><span class="lab">Area left</span><b id="area">100%</b></div>
+  </section>
+
+  <div class="game">
+    <div class="view px">
+      <div class="stage">
+        <canvas id="gv" width="320" height="200" aria-label="Orbital view of the Moon. Click to choose a scan target."></canvas>
+        <div class="loading" id="loading">Mapping the Moon…</div>
+        <div class="tag" id="warp" hidden>TIME WARP</div>
+        <div class="tag" id="hint">Click the Moon or open the map</div>
+        <div class="tag" id="locTag"></div>
+        <div class="mini" id="mini">
+          <div class="mhead">
+            <h3>Lunar map: near side centre, far side at the edges</h3>
+            <label><input type="checkbox" id="tLab" checked> Labels</label>
+            <label><input type="checkbox" id="tShade" checked> Shade ruled-out</label>
+            <button id="mClose" class="ghost">Back to orbit</button>
+          </div>
+          <canvas id="mp" width="360" height="180" aria-label="Map of the whole Moon. Click to open, then click to choose a scan target."></canvas>
+          <span class="mtag" id="mTag">Map · click to open</span>
+        </div>
+      </div>
+      <div class="ctrl">
+        <p id="info">Pick a spot on the globe or open the map.</p>
+        <div class="row"><button id="bGo" disabled>Fly &amp; scan</button><button id="bQuit" class="ghost">Give up</button></div>
+        <div class="legend" id="mLeg"></div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="px feed"><canvas id="cf" width="112" height="112" aria-label="Satellite camera feed"></canvas><p id="feedTxt">Camera online.</p></div>
+      <div class="px"><h3>Known</h3><ul id="known"></ul></div>
+      <div class="px"><h3>Scan log</h3><ol id="log"><li>No scans yet.</li></ol></div>
+    </aside>
+  </div>
+
+
+  <div class="modal" id="modal" hidden><div class="px card" id="card" role="dialog" aria-modal="true"></div></div>
+</main>
+
+<script>
+{
+/* ================= constants ================= */
+const SPEED=.8,D=Math.PI/180,KM=30.33,FP=90/KM,WARP=600,PERIOD=118,BATT=300,SCANMIN=6,ALT=1.3,ROVER='KESTREL-2';
+const SIGS=[
+ {k:'found',max:FP,label:'Rover found',c:[255,255,255],e:'📡'},
+ {k:'strong',max:250/KM,label:'Strong signal',range:'90–250 km',c:[255,107,74],e:'🟥'},
+ {k:'moderate',max:600/KM,label:'Moderate signal',range:'250–600 km',c:[255,150,40],e:'🟧'},
+ {k:'weak',max:1200/KM,label:'Weak signal',range:'600–1,200 km',c:[255,232,70],e:'🟨'},
+ {k:'faint',max:2400/KM,label:'Faint signal',range:'1,200–2,400 km',c:[70,170,255],e:'🟦'},
+ {k:'none',max:999,label:'No signal',range:'over 2,400 km',c:[150,140,165],e:'⬛'}];
+const COMP=['N','NE','E','SE','S','SW','W','NW'];
+const MARIA=[
+ ["Oceanus Procellarum",25,-55,13],["Oceanus Procellarum",10,-56,12],["Oceanus Procellarum",-2,-48,9],["Oceanus Procellarum",33,-46,8],["Oceanus Procellarum",15,-43,8],["Oceanus Procellarum",42,-60,7],
+ ["Mare Imbrium",33,-16,15],["Mare Imbrium",40,-27,7],["Mare Imbrium",25,-25,6],
+ ["Mare Frigoris",57,-42,4],["Mare Frigoris",57,-30,5],["Mare Frigoris",58,-15,5],["Mare Frigoris",57,0,5],["Mare Frigoris",56,15,5],["Mare Frigoris",55,30,4.5],
+ ["Sinus Iridum",44,-31.5,4],["Mare Serenitatis",28,17.5,10.5],["Lacus Somniorum",38,29,5],
+ ["Mare Tranquillitatis",8.5,31,10],["Mare Tranquillitatis",3,24,6],["Mare Tranquillitatis",14,38,6],
+ ["Mare Crisium",17,59,8.5],["Mare Fecunditatis",-4,50,8],["Mare Fecunditatis",-13,53,7],["Mare Nectaris",-15,35,5.5],
+ ["Mare Vaporum",13,3.6,4],["Sinus Medii",2,1.7,4],["Sinus Aestuum",11,-8,4],["Mare Insularum",7.5,-31,7.5],
+ ["Mare Cognitum",-10,-23,5.5],["Mare Nubium",-21,-16,9.5],["Mare Humorum",-24,-38.6,6],
+ ["Mare Marginis",13,86,4],["Mare Smythii",1.3,87,5],["Mare Australe",-39,93,6],["Mare Undarum",7,69,3],["Mare Spumans",1,65,2.5],["Mare Anguis",22,67,2],
+ ["Mare Orientale",-19,-93,4.5],["Mare Moscoviense",27,148,4],["Mare Ingenii",-34,163,3]];
+const CRATERS=[
+ ["Tycho",-43.3,-11.4,85,'r'],["Copernicus",9.6,-20.1,96,'r'],["Kepler",8.1,-38,31,'r'],["Aristarchus",23.7,-47.4,40,'r'],["Proclus",16.1,46.8,28,'r'],
+ ["Plato",51.6,-9.4,101,'d'],["Clavius",-58.4,-14.4,225,''],["Ptolemaeus",-9.3,-1.9,153,''],["Alphonsus",-13.4,-2.8,108,''],["Arzachel",-18.2,-1.9,96,''],
+ ["Archimedes",29.7,-4,81,'d'],["Eratosthenes",14.5,-11.3,58,''],["Grimaldi",-5.2,-68.6,172,'d'],["Langrenus",-8.9,61.1,132,''],["Petavius",-25.1,60.4,177,''],
+ ["Theophilus",-11.4,26.4,100,''],["Cyrillus",-13.2,24,98,''],["Catharina",-18,23.4,100,''],["Posidonius",31.9,29.9,95,''],["Gassendi",-17.6,-40.1,110,''],
+ ["Schickard",-44.4,-54.6,227,''],["Albategnius",-11.2,4,136,''],["Hipparchus",-5.1,5.2,138,''],["Maginus",-50.5,-6.3,194,''],["Longomontanus",-49.6,-21.7,145,''],
+ ["Bullialdus",-20.7,-22.2,60,''],["Pitatus",-29.8,-13.5,106,''],["Walther",-33.1,1,128,''],["Stöfler",-41.1,6,126,''],["Maurolycus",-41.8,14,114,''],
+ ["Janssen",-45.4,41.5,199,''],["Piccolomini",-29.7,32.2,88,''],["Fracastorius",-21.5,33.2,112,''],["Vendelinus",-16.4,61.6,147,''],["Furnerius",-36,60.6,135,''],
+ ["Cleomedes",27.7,55.5,125,''],["Endymion",53.6,56.5,123,'d'],["Atlas",46.7,44.4,87,''],["Hercules",46.7,39.1,69,''],["Aristoteles",50.2,17.4,87,''],
+ ["Eudoxus",44.3,16.3,67,''],["Cassini",40.2,4.6,57,''],["Hevelius",2.2,-67.6,115,''],["Riccioli",-3,-74.6,139,''],["Wargentin",-49.6,-60.2,84,'d'],
+ ["Humboldt",-27,80.9,207,''],["Manilius",14.5,9.1,38,''],["Menelaus",16.3,16,27,''],["Plinius",15.4,23.7,43,''],["Pythagoras",63.5,-63,142,''],
+ ["Anaxagoras",73.4,-10.1,51,'r'],["Shackleton",-89.7,0,21,''],
+ ["Tsiolkovskiy",-21.2,128.9,185,'d'],["Korolev",-4,-157.4,437,'b'],["Hertzsprung",2.6,-128.7,536,'b'],["Apollo",-36.1,-151.8,537,'b'],
+ ["South Pole–Aitken",-53,-169,2500,'b'],["Daedalus",-5.9,179.4,93,''],["Mendeleev",5.7,140.9,313,'b'],["Gagarin",-20.2,149.2,265,''],["Jules Verne",-35,147,143,'d'],
+ ["Van de Graaff",-27,172,233,''],["Birkhoff",58.7,-146.1,345,'b'],["Campbell",45.3,151.4,219,''],["Poincaré",-56.7,163.6,312,'b'],["Schrödinger",-75,132.4,316,'b'],
+ ["Aitken",-16.8,173.4,135,''],["Leibnitz",-38.3,179.2,245,''],["Von Kármán",-44.8,175.9,180,'d'],["Giordano Bruno",36,102.9,22,'r'],["Jackson",22.4,-163.1,71,'r'],
+ ["Ohm",18.4,-113.5,64,'r'],["Lorentz",32.6,-95.3,312,'b'],["Landau",41.6,-118.1,214,''],["Planck",-57.4,136.8,314,'b'],["Pasteur",-11.9,104.6,224,''],
+ ["Hilbert",-17.9,108.2,151,''],["Keeler",-10.2,161.9,160,''],["Compton",55.3,103.8,162,''],["Fabry",42.9,100.7,184,''],["Orientale",-19.4,-92.8,320,'o']];
+const SITES=[["Apollo 11",0.67,23.47],["Apollo 12",-3.01,-23.42],["Apollo 14",-3.65,-17.47],["Apollo 15",26.13,3.63],["Apollo 16",-8.97,15.5],["Apollo 17",20.19,30.77],["Chang'e 4",-45.44,177.6],["Chang'e 5",43.1,-51.8],["Luna 17",38.3,-35]];
+const LABELS=[["PROCELLARUM",18,-58],["IMBRIUM",35,-17],["SERENITATIS",29,17],["TRANQUILLITATIS",5,30],["CRISIUM",18,60],["FECUNDITATIS",-9,53],["NUBIUM",-21,-16],["HUMORUM",-27,-40],["FRIGORIS",58,-5],["Tycho",-47,-11],["Copernicus",6,-20],["ORIENTALE",-24,-93],["MOSCOVIENSE",23,148],["Tsiolkovskiy",-25,129],["Korolev",-4,-157],["Hertzsprung",8,-129],["Apollo",-36,-152],["S. Pole-Aitken",-62,-169],["Mendeleev",11,141]];
+
+/* ================= math ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const V=(la,lo)=>{la*=D;lo*=D;const c=Math.cos(la);return[c*Math.cos(lo),c*Math.sin(lo),Math.sin(la)]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const ang=(a,b)=>Math.acos(clamp(dot(a,b),-1,1))/D;
+const LL=p=>[Math.asin(clamp(p[2],-1,1))/D,Math.atan2(p[1],p[0])/D];
+const sstep=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+function bearing(a,b){const f1=a[0]*D,f2=b[0]*D,dl=(b[1]-a[1])*D;
+ return(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))/D+360)%360}
+function h3(x,y,z){let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177);h=Math.imul(h^(h>>>13),1103515245);h^=h>>>16;return(h>>>0)/4294967296}
+function vn(x,y,z){const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z);let fx=x-X,fy=y-Y,fz=z-Z;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);fz=fz*fz*(3-2*fz);
+ const l=(a,b,t)=>a+(b-a)*t;
+ return l(l(l(h3(X,Y,Z),h3(X+1,Y,Z),fx),l(h3(X,Y+1,Z),h3(X+1,Y+1,Z),fx),fy),l(l(h3(X,Y,Z+1),h3(X+1,Y,Z+1),fx),l(h3(X,Y+1,Z+1),h3(X+1,Y+1,Z+1),fx),fy),fz)}
+function fbm(p,f,o){let s=0,a=.5,t=0;for(let i=0;i<o;i++){s+=a*vn(p[0]*f+i*17.3,p[1]*f,p[2]*f);t+=a;a*=.5;f*=2}return s/t}
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+const fmtLL=(la,lo)=>`${Math.abs(la).toFixed(0)}°${la>=0?'N':'S'} ${Math.abs(lo).toFixed(0)}°${lo>=0?'E':'W'}`;
+const fmtT=m=>{m=Math.round(m);return`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= moon textures ================= */
+const TW=720,TH=360,TN=TW*TH;
+const A=new Float32Array(TN),HT=new Float32Array(TN),M=new Float32Array(TN),S=new Float32Array(TN),TV=new Float64Array(TN*3);
+const S1=new Float32Array(360*180),M1=new Float32Array(360*180),V1=new Float64Array(360*180*3);
+const MAR=MARIA.map(([n,la,lo,r])=>({n,v:V(la,lo),r,c:Math.cos(r*1.4*D)}));
+const CRA=CRATERS.map(([n,la,lo,dm,f])=>({n,la,lo,v:V(la,lo),rd:dm/2/KM,f})).sort((a,b)=>a.rd-b.rd);
+
+function stamp(la,lo,rd,dep,rim,f,rs){
+ const c=V(la,lo),rays=f.includes('r'),R=rd*(rays?20:f==='o'?3.2:1.8);
+ const j0=Math.max(0,Math.floor((90-la-R)*2)),j1=Math.min(TH-1,Math.ceil((90-la+R)*2));
+ const half=R/Math.max(.04,Math.cos(Math.min(89.5,Math.abs(la)+R)*D));
+ const full=half>=180,i0=full?0:Math.floor((lo-half+180)*2),i1=full?TW-1:Math.ceil((lo+half+180)*2);
+ let e,n,RY;
+ if(rays){e=nrm(cross([0,0,1],c));n=cross(c,e);const r=rng(hashStr('ray'+la+lo));RY=[];for(let k=0;k<16;k++)RY.push([r()*Math.PI*2,.025+r()*.05,(.35+r()*.75)*(rd<1?7:6)])}
+ for(let j=j0;j<=j1;j++)for(let ii=i0;ii<=i1;ii++){
+  const i=((ii%TW)+TW)%TW,k=j*TW+i,p=[TV[k*3],TV[k*3+1],TV[k*3+2]];
+  const t=Math.acos(clamp(dot(p,c),-1,1))/D/rd;if(t>R/rd)continue;
+  if(f!=='o'||rs){if(t<1)HT[k]+=dep*(t*t-1);HT[k]+=rim*Math.exp(-(((t-1)/.15)**2))}
+  if(f==='o'){for(const m of[1,1.45,2.05,2.9])HT[k]+=rim*.7*Math.exp(-(((t-m)/.06)**2))}
+  if(f.includes('d')&&t<.92)A[k]+=(.24-A[k])*.85;
+  if(rays){
+   if(t<1)A[k]+=.08;
+   else{const b=Math.atan2(dot(p,e),dot(p,n));let rv=0;
+    for(const[br,w,L]of RY){let da=Math.abs(b-br);if(da>Math.PI)da=2*Math.PI-da;rv=Math.max(rv,Math.exp(-((da/w)**2))*Math.exp(-(t-1)/L))}
+    A[k]+=.3*rv+.16*Math.exp(-(t-1)/1.1)}
+  }
+ }
+}
+function buildMoon(){
+ for(let j=0;j<TH;j++)for(let i=0;i<TW;i++){const v=V(90-(j+.5)/2,-180+(i+.5)/2),k=(j*TW+i)*3;TV[k]=v[0];TV[k+1]=v[1];TV[k+2]=v[2]}
+ for(let k=0;k<TN;k++){
+  const p=[TV[k*3],TV[k*3+1],TV[k*3+2]],nz=fbm(p,3.2,3)-.5;let m=0;
+  for(const q of MAR){const d=dot(p,q.v);if(d<q.c)continue;m=Math.max(m,sstep(1.05,.82,Math.acos(clamp(d,-1,1))/D/q.r+nz*.4))}
+  M[k]=m;
+  const hi=.64+(fbm(p,7,3)-.5)*.24,lo=.28+(fbm(p,11,3)-.5)*.12+(nz*.06);
+  A[k]=hi*(1-m)+lo*m;
+ }
+ const r=rng(12345);
+ for(let n=0;n<2600;n++){
+  const la=Math.asin(2*r()-1)/D,lo=r()*360-180,dm=Math.min(170,22/Math.pow(r()+.0001,.5));
+  const k=Math.floor((90-la)*2)*TW+Math.floor((lo+180)*2);
+  if(M[Math.min(TN-1,k)]>.4&&r()<.85)continue;
+  const rd=dm/2/KM;stamp(la,lo,rd,.22*Math.pow(rd,.7),.09*Math.pow(rd,.7),'')
+ }
+ for(const c of CRA){const b=c.f==='b',s=b?.22:1;stamp(c.la,c.lo,c.rd,.22*Math.pow(c.rd,.7)*s,.09*Math.pow(c.rd,.7)*(b?.4:1),c.f,0)}
+ for(let j=0;j<TH;j++){
+  const cl=Math.max(.15,Math.cos((90-(j+.5)/2)*D)),jn=Math.max(0,j-1),js=Math.min(TH-1,j+1);
+  for(let i=0;i<TW;i++){
+   const k=j*TW+i,gx=(HT[j*TW+(i+1)%TW]-HT[j*TW+(i+TW-1)%TW])/cl,gy=HT[jn*TW+i]-HT[js*TW+i];
+   S[k]=clamp(clamp(A[k],.05,1)*clamp(1+(.7*gx-.7*gy)*1.7,.3,1.7),0,1)}
+ }
+ for(let j=0;j<180;j++)for(let i=0;i<360;i++){
+  const a=(2*j)*TW+2*i,b=a+TW,k=j*360+i;
+  S1[k]=(S[a]+S[a+1]+S[b]+S[b+1])/4;M1[k]=(M[a]+M[a+1]+M[b]+M[b+1])/4;
+  const v=V(89.5-j,-179.5+i);V1[k*3]=v[0];V1[k*3+1]=v[1];V1[k*3+2]=v[2];
+ }
+}
+function samp(la,lo){
+ const fx=(lo+180)*2-.5,fy=clamp((90-la)*2-.5,0,TH-1.001),x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0;
+ const a=((x0%TW)+TW)%TW,b=(a+1)%TW,r0=y0*TW,r1=Math.min(TH-1,y0+1)*TW;
+ return(S[r0+a]*(1-tx)+S[r0+b]*tx)*(1-ty)+(S[r1+a]*(1-tx)+S[r1+b]*tx)*ty;
+}
+function micro(la,lo,sc,pr,salt){
+ const cl=Math.max(.2,Math.cos(la*D)),gx=lo*sc,gy=la*sc,X=Math.floor(gx),Y=Math.floor(gy);let s=0;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+  const cx=X+dx,cy=Y+dy;if(h3(cx,cy,salt)>pr)continue;
+  const ox=cx+h3(cx,cy,salt+1),oy=cy+h3(cx,cy,salt+2),r=.12+.3*h3(cx,cy,salt+3)**2;
+  const ex=(gx-ox)*cl,ny=gy-oy,hd=Math.hypot(ex,ny),t=hd/r;if(t>1.3)continue;
+  const l=(.7*ex-.7*ny)/(hd||1);s+=t<1?l*.55*t-.08:-l*.4*(1-(t-1)/.3);
+ }
+ return s;
+}
+
+/* ================= palette ================= */
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const u32=([r,g,b])=>(255<<24|b<<16|g<<8|r)>>>0;
+const PALH=["#121017","#26222d","#3d3846","#57505f","#766e7c","#999097","#bfb5b3","#e6ddd2","#fbf5ea"];
+const PAL=PALH.map(h=>u32(hex(h))),NP=PAL.length;
+const RPAL=PALH.map(h=>{const c=hex(h);return u32([c[0]*.42+40*.58*.6,c[1]*.42+26*.58*.6,c[2]*.42+70*.58])}),HATCH=u32([66,54,110]);
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
+const qz=(v,x,y)=>clamp(Math.floor(v*(NP-1)+BAY[(y&3)*4+(x&3)]),0,NP-1);
+const OUT=u32([10,9,14]),CONE=hex('#dff0ff'),HOT=hex('#ff6b4a'),SIGU=SIGS.map(s=>u32(s.c));
+const mix32=(c,rgb,t)=>{const r=c&255,g=c>>8&255,b=c>>16&255;return u32([r+(rgb[0]-r)*t,g+(rgb[1]-g)*t,b+(rgb[2]-b)*t])};
+
+/* ================= game state ================= */
+let mapOpen=false,st=null,scans=[],POS=new Uint8Array(360*180),areaLeft=1,anim=null,target=null,hover=null,mapDirty=true,ready=false,endT=0;
+let sV=V(0,0),vV=[0,0,1],roverV=null,camF=null,camU=null,camR=null,shade=true,labels=true,time=0;
+const today=(()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})();
+
+function newGame(mode,seed){
+ const r=rng(hashStr('lost-rover:'+seed));let i,j;
+ for(;;){i=Math.floor(r()*360);j=20+Math.floor(r()*140);if(r()>Math.cos((89.5-j)*D))continue;if(ang(V(89.5-j,-179.5+i),V(0,0))<15)continue;break}
+ const la=89.5-j,lo=-179.5+i;
+ st={v:1,mode,hard:mode==='hard'?1:0,seed,rover:[la,lo],terrain:M1[j*360+i]>.5?1:0,side:Math.abs(lo)>90?1:0,scans:[],used:0,sat:[0,0],head:[0,0,1],over:0,briefed:0};
+ derive();
+}
+let path=null;
+function simPath(){
+ const r=rng(hashStr('path:'+st.seed)),sp=SPEED/KM*D;let p=V(...st.rover),h=r()*360;const pts=[p];
+ const ok=q=>{const[la,lo]=LL(q),k=clamp(Math.floor(90-la),0,179)*360+clamp(Math.floor(lo+180),0,359);return Math.abs(la)<75&&(Math.abs(lo)>90?1:0)===st.side&&(M1[k]>.5?1:0)===st.terrain};
+ for(let t=1;t<=BATT;t++){
+  h+=(r()-.5)*24;
+  for(let k=0;k<16;k++){const e=nrm(cross([0,0,1],p)),n=cross(p,e),dir=add(mul(e,Math.sin(h*D)),n,Math.cos(h*D)),q=nrm(add(mul(p,Math.cos(sp)),dir,Math.sin(sp)));
+   if(ok(q)){p=q;break}h=r()*360}
+  pts.push(p)}
+ return pts;
+}
+function roverAt(t){if(!st.hard)return V(...st.rover);t=clamp(t,0,BATT);const i=Math.min(BATT-1,Math.floor(t)),f=t-i;return nrm(add(mul(path[i],1-f),path[i+1],f))}
+function result(la,lo,t){
+ const v=V(la,lo),rv=roverAt(t||0),d=ang(v,rv),i=SIGS.findIndex(s=>d<s.max);
+ return{la,lo,v,i,d,t:t||0,dir:i===1?Math.round(bearing([la,lo],LL(rv))/45)%8:-1,name:nameAt(la,lo)};
+}
+function derive(){
+ path=st.hard?simPath():null;roverV=roverAt(st.used);sV=V(st.sat[0],st.sat[1]);vV=st.head||[0,0,1];
+ vV=nrm(add(vV,sV,-dot(vV,sV)));if(!isFinite(vV[0])||Math.hypot(...vV)<.5)vV=nrm(cross(sV,[0,1,0]));
+ scans=st.scans.map(([la,lo,t])=>result(la,lo,t));
+ recompute();target=null;anim=null;mapDirty=true;
+ camF=null;ui();
+}
+function bandOK(s,v,la,lo){
+ const sl=st.hard?SPEED/KM*(st.used-s.t)+.8:0,d=ang(v,s.v),lo_=s.i?SIGS[s.i-1].max:0;if(!(d>=lo_-sl&&d<SIGS[s.i].max+sl))return false;
+ if(s.dir>=0&&sl<1.6){const b=bearing([s.la,s.lo],[la,lo]);if(Math.abs(((b-s.dir*45)+540)%360-180)>22.5)return false}
+ return true;
+}
+function recompute(){
+ let w=0,tw=0;
+ for(let j=0;j<180;j++){const la=89.5-j,cw=Math.cos(la*D);
+  for(let i=0;i<360;i++){const k=j*360+i,lo=-179.5+i,v=[V1[k*3],V1[k*3+1],V1[k*3+2]];
+   let ok=(Math.abs(lo)>90?1:0)===st.side&&(M1[k]>.5?1:0)===st.terrain;
+   if(ok)for(const s of scans)if(!bandOK(s,v,la,lo)){ok=false;break}
+   POS[k]=ok?1:0;tw+=cw;if(ok)w+=cw}}
+ areaLeft=w/tw;
+}
+function nameAt(la,lo){
+ const v=V(la,lo);
+ if(Math.abs(la)>78)return la>0?'North polar region':'South polar region';
+ for(const c of CRA)if(c.rd<6&&ang(v,c.v)<c.rd*1.1)return c.n+' crater';
+ let best=null,bd=1e9;for(const m of MAR){const d=ang(v,m.v)/m.r;if(d<1&&d<bd){bd=d;best=m.n}}if(best)return best;
+ for(const c of CRA)if(c.rd>=6&&ang(v,c.v)<c.rd)return c.n+' basin';
+ best=null;bd=7;for(const c of CRA){if(c.rd>=6)continue;const d=ang(v,c.v);if(d<bd){bd=d;best=c.n}}
+ if(best)return'Near '+best;
+ return(Math.abs(lo)>90?'Far-side':'Near-side')+' highlands';
+}
+const left=()=>BATT-(st?st.used:0);
+function cost(la,lo){const a=ang(sV,V(la,lo));return{a,min:a/360*PERIOD}}
+
+/* ================= actions ================= */
+function select(la,lo){
+ if(!st||st.over)return;
+ target=[la,lo];mapDirty=true;showInfo(la,lo,true);
+}
+function showInfo(la,lo,sel){
+ if(!st)return;
+ const c=cost(la,lo),tot=c.min+SCANMIN,pct=tot/BATT*100,ok=tot<=left()+1e-9;
+ $('info').innerHTML=`${sel?'Target':'Hover'}: <b>${esc(nameAt(la,lo))}</b> · ${fmtLL(la,lo)} · flight ${Math.round(c.min)} min + scan ${SCANMIN} min · battery −${pct.toFixed(0)}%${ok?'':' · <b>not enough battery</b>'}`;
+ if(sel)$('bGo').disabled=!ok||!!anim||!!st.over;
+}
+function fly(){
+ if(!target||anim||!st||st.over)return;
+ const[la,lo]=target,c=cost(la,lo);if(c.min+SCANMIN>left()+1e-9)return;
+ const s1=V(la,lo);
+ if(c.a<.25){anim={type:'scan',t:0,dur:1.2,tgt:[la,lo],used0:st.used};}
+ else{let n=cross(sV,s1);n=Math.hypot(...n)<1e-4?nrm(cross(sV,vV)):nrm(n);
+  const dur=Math.max(1,c.min*60/WARP);
+  anim={type:'travel',t:0,dur,s0:sV,s1,n,a:c.a*D,min:c.min,used0:st.used,tgt:[la,lo],warp:Math.round(c.min*60/dur)}}
+ $('bGo').disabled=true;$('hint').hidden=true;openMap(false);
+ const r=gv.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)gv.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+}
+function step(dt){
+ time+=dt;if(!anim)return;
+ anim.t+=dt;const e0=clamp(anim.t/anim.dur,0,1);
+ if(anim.type==='travel'||anim.type==='reveal'){
+  const e=e0<.5?2*e0*e0:1-(-2*e0+2)**2/2,th=e*anim.a,t2=cross(anim.n,anim.s0);
+  sV=nrm(add(mul(anim.s0,Math.cos(th)),t2,Math.sin(th)));vV=nrm(cross(anim.n,sV));
+  if(anim.type==='travel')st.used=anim.used0+anim.min*e;
+  if(e0>=1){sV=anim.s1;st.sat=anim.tgt;st.head=vV;
+   if(anim.type==='reveal'){anim=null;endT=1;return}
+   anim={type:'scan',t:0,dur:1.2,tgt:anim.tgt,used0:st.used}}
+ }else if(anim.type==='scan'){
+  st.used=anim.used0+SCANMIN*e0;
+  if(e0>=1){
+   st.used=anim.used0+SCANMIN;st.scans.push([...anim.tgt,st.used]);const r=result(...anim.tgt,st.used);scans.push(r);roverV=roverAt(st.used);
+   anim=null;target=null;recompute();mapDirty=true;
+   if(r.i===0)finish(1);else if(left()<SCANMIN+.01)finish(2);
+   save();ui();
+  }
+ }
+}
+function finish(res){
+ st.over=res;roverV=roverAt(st.used);save();
+ if(res===2){
+  const s1=roverV,c=ang(sV,s1);let n=cross(sV,s1);n=Math.hypot(...n)<1e-4?nrm(cross(sV,vV)):nrm(n);
+  anim={type:'reveal',t:0,dur:Math.max(1.2,c/60),s0:sV,s1,n,a:c*D,tgt:LL(roverV)};
+ }else endT=1.4;
+ mapDirty=true;ui();
+}
+const KEY=(m,seed)=>m==='daily'?'lostrover:d:'+seed:m==='hard'?'lostrover:h':'lostrover:p';
+function save(){
+ try{localStorage.setItem(KEY(st.mode,st.seed),JSON.stringify(st));localStorage.setItem('lostrover:mode',st.mode)}catch(e){}
+}
+function tabs(m){$('mDaily').classList.toggle('on',m==='daily');$('mPrac').classList.toggle('on',m==='practice');$('mHard').classList.toggle('on',m==='hard')}
+function loadMode(mode,fresh){
+ let s=null;
+ if(!fresh)try{s=JSON.parse(localStorage.getItem(KEY(mode,today))||'null')}catch(e){}
+ if(s&&s.v===1&&s.rover){st=s;derive()}
+ else newGame(mode,mode==='daily'?today:String(Date.now()%1e9));
+ tabs(mode);
+ save();
+ if(st.over){endT=.01}else if(!st.briefed)brief();else closeModal();
+}
+
+/* ================= UI ================= */
+function ui(){
+ if(!st)return;
+ const pct=Math.max(0,100*(1-st.used/BATT)),cells=$('bat').children,n=Math.ceil(pct/5),col=pct>50?'#ece4da':pct>20?'#ffa94a':'#ff6b4a';
+ for(let i=0;i<cells.length;i++)cells[i].style.background=i<n?col:'#2a2633';
+ $('batT').textContent=pct.toFixed(0)+'%';
+ $('clock').textContent='T+'+fmtT(st.used);
+ $('nScan').textContent=st.scans.length;
+ $('area').textContent=(areaLeft*100).toFixed(areaLeft<.1?1:0)+'%';
+ $('known').innerHTML=[
+  `<li><span class="sq" style="background:#e6ddd2"></span>${st.terrain?'Last photo: dark, flat basalt (a mare)':'Last photo: bright, rugged highlands'}</li>`,
+  `<li><span class="sq" style="background:#e6ddd2"></span>${st.side?'Far side: no direct contact with Earth':'Near side: last ping came straight from Earth'}</li>`,
+  `<li><span class="sq" style="background:#ff6b4a"></span>Battery runs out after ${BATT/60} hours of searching</li>`,
+  st.hard?`<li><span class="sq" style="background:#ffa94a"></span>Hard mode: the rover is still driving, about ${Math.round(SPEED*60)} km per hour</li>`:''].join('');
+ $('log').innerHTML=scans.length?scans.map((s,k)=>`<li><span class="sq" style="background:rgb(${s.c||SIGS[s.i].c})"></span><span>#${k+1} ${esc(s.name)}<small>${s.i===0?'Rover found!':SIGS[s.i].label+' · '+SIGS[s.i].range}${s.dir>=0?' · tracks lead '+COMP[s.dir]:''}</small></span></li>`).reverse().join(''):'<li>No scans yet.</li>';
+ $('bQuit').disabled=!!st.over;
+ if(target)showInfo(...target,true);else{$('bGo').disabled=true;if(!hover)$('info').textContent=st.over?'Search over.':'Pick a spot on the globe or open the map.'}
+}
+function modal(html){$('card').innerHTML=html;$('modal').hidden=false;$('card').querySelector('button')?.focus()}
+function closeModal(){$('modal').hidden=true}
+const LEG=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.label}: ${s.range}</span>`).join('');
+function brief(){
+ modal(`<h2>${ROVER} has gone silent</h2>
+ <p>Its last data reached us just before the battery started to fade. You have ${BATT/60} hours of battery time to find it with the orbiter's camera.</p>
+ <ul><li>${st.terrain?'Its last photo shows a dark, flat basalt plain: a mare.':'Its last photo shows bright, rugged highlands.'}</li>
+ <li>${st.side?'It is on the far side. No direct contact with Earth.':'It is on the near side. Its last ping came straight from Earth.'}</li>${st.hard?`<li><b>Hard mode:</b> the rover is still crawling at about ${Math.round(SPEED*60)} km per hour of mission time. It stays on the same kind of ground and the same side, but older clues drift out of date, so the map widens old rings to allow for that.</li>`:''}</ul>
+ <p>Each scan sees a 90 km circle and reports the rover's signal:</p><div class="legend">${LEG}</div>
+ <p>A strong signal also shows the rover's tracks and which way they lead. Flying costs battery: a half orbit is about an hour.</p>
+ <div class="row"><button id="mGo">Begin search</button></div>`);
+ $('mGo').onclick=()=>{st.briefed=1;save();closeModal()};
+}
+function help(){
+ modal(`<h2>How to play</h2>
+ <p>Click the globe or the map to pick a target. Press <b>Fly &amp; scan</b> (or Enter). The orbiter time-warps along its orbit to the spot, and the camera scans a 90 km circle.</p>
+ <div class="legend">${LEG}</div>
+ <p>Each scan rules out every place that doesn't match its signal ring. The map shades those areas. A strong signal also shows tracks pointing toward the rover.</p>
+ <p>Far hops cost more battery than near ones. The battery has ${BATT/60} hours. Find the rover before it runs out.</p>
+ <p>Daily mode gives everyone the same rover each day. Practice gives a new rover every time. Hard mode gives a new rover that keeps driving while you search, so old clues go stale.</p>
+ <div class="row"><button id="mGo">Got it</button></div>`);
+ $('mGo').onclick=closeModal;
+}
+function shareText(){
+ const sq=scans.map(s=>SIGS[s.i].e).join('');
+ const pct=Math.max(0,100*(1-st.used/BATT)).toFixed(0);
+ return`Lost Rover ${st.mode==='daily'?'· '+st.seed:st.mode==='hard'?'· hard':'· practice'}\n${sq}${st.over===1?'':'❌'}\n${st.over===1?`Found in ${scans.length} scans · ${pct}% battery left`:`Battery died after ${scans.length} scans`}`;
+}
+function resultModal(){
+ const won=st.over===1,pct=Math.max(0,100*(1-st.used/BATT)).toFixed(0);
+ modal(`<h2>${won?ROVER+' found':'Battery empty'}</h2>
+ <p>${won?`You found the rover in ${scans.length} scans with ${pct}% battery to spare.`:`${ROVER} went dark. It was at ${esc(nameAt(...LL(roverV)))}, ${fmtLL(...LL(roverV))}.`}</p>
+ <pre id="share">${esc(shareText())}</pre>
+ <div class="row"><button id="mCopy">Copy result</button><button id="mNew" class="ghost">${st.mode==='hard'?'New hard rover':'New practice rover'}</button>${st.mode!=='daily'?'<button id="mDay" class="ghost">Back to daily</button>':''}<button id="mLook" class="ghost">Look around</button></div>`);
+ $('mCopy').onclick=()=>{const b=$('mCopy');navigator.clipboard.writeText(shareText()).then(()=>b.textContent='Copied',()=>b.textContent='Select the text to copy')};
+ $('mNew').onclick=()=>loadMode(st.mode==='hard'?'hard':'practice',true);
+ if($('mDay'))$('mDay').onclick=()=>loadMode('daily');
+ $('mLook').onclick=closeModal;
+}
+
+/* ================= rendering: globe ================= */
+const gv=$('gv'),gctx=gv.getContext('2d'),GW=320,GH=200,GCX=160,GCY=110,GR=84;
+const gimg=gctx.createImageData(GW,GH),gb=new Uint32Array(gimg.data.buffer);
+const STARS=(()=>{const r=rng(99),a=[];for(let i=0;i<420;i++){const z=2*r()-1,t=r()*Math.PI*2,q=Math.sqrt(1-z*z);a.push([q*Math.cos(t),q*Math.sin(t),z,r()])}return a})();
+const EARTH=nrm([1,.06,.1]);
+const SAT=["......w......","PPPP-GGG-PPPP","PpPp-GgG-PpPp","PPPP-GGG-PPPP","......c......"];
+const SATC={P:u32(hex('#4a6fb5')),p:u32(hex('#9ec1ff')),G:u32(hex('#e2b33c')),g:u32(hex('#fff0a8')),'-':u32(hex('#8a8a99')),w:u32([255,255,255]),c:u32(HOT)};
+const BG=u32(hex('#07060b'));
+function px(x,y,c){x|=0;y|=0;if(x>=0&&y>=0&&x<GW&&y<GH)gb[y*GW+x]=c}
+function ringAt(put,x,y,r,c){x=Math.round(x);y=Math.round(y);
+ for(let dy=-r-2;dy<=r+2;dy++)for(let dx=-r-2;dx<=r+2;dx++){const d=Math.hypot(dx,dy);
+  if(Math.abs(d-r)<.75)put(x+dx,y+dy,c);else if(Math.abs(d-r)<1.9)put(x+dx,y+dy,OUT)}
+ put(x,y,c);put(x+1,y,OUT);put(x-1,y,OUT);put(x,y+1,OUT);put(x,y-1,OUT)}
+function proj(p){return[GCX+dot(p,camR)*GR,GCY-dot(p,camU)*GR,dot(p,camF)]}
+function visible(p){const[x,y,z]=proj(p),dx=(x-GCX)/GR,dy=(y-GCY)/GR;return z>0||dx*dx+dy*dy>1}
+function hull(pts){pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];
+ for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+ for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+ return lo.slice(0,-1).concat(up.slice(0,-1))}
+function updCam(dt){
+ const tl=34*D,f=nrm(add(mul(sV,Math.cos(tl)),vV,-Math.sin(tl))),u=nrm(add(mul(vV,Math.cos(tl)),sV,Math.sin(tl)));
+ if(!camF){camF=f;camU=u}else{const k=1-Math.exp(-dt*5);camF=nrm(add(camF,add(f,camF,-1),k));const uu=add(camU,add(u,camU,-1),k);camU=nrm(add(uu,camF,-dot(uu,camF)))}
+ camR=cross(camU,camF);
+}
+function drawGlobe(){
+ gb.fill(BG);
+ for(const s of STARS){const z=dot(s,camF);if(z>-.2)continue;const x=GCX+dot(s,camR)/-z*150,y=GCY-dot(s,camU)/-z*150;
+  const b=s[3]>.93?(Math.sin(time*3+s[3]*50)>.2?255:150):80+s[3]*90;px(x,y,u32([b,b,b*1.05>255?255:b*1.05]))}
+ {const z=dot(EARTH,camF);if(z<-.1){const ex=GCX+dot(EARTH,camR)/-z*150,ey=GCY-dot(EARTH,camU)/-z*150,dx=(ex-GCX)/GR,dy=(ey-GCY)/GR;
+  if(dx*dx+dy*dy>1.15)for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){if(x*x+y*y>50)continue;const cl=h3(x,y,3)>.62,lit=x+y*.3<3;px(ex+x,ey+y,u32(cl?(lit?[240,244,250]:[120,124,140]):(lit?[58,111,216]:[26,48,98])))}}}
+ const Lw=nrm(add(add(mul(camR,-.55),camU,.5),camF,.68));
+ const cosFP=Math.cos(FP*D),scanning=anim&&anim.type==='scan',idle=!anim;
+ const rings=scans.map(s=>({v:s.v,a:s.i?SIGS[s.i-1].max:-1,b:SIGS[s.i].max<900?SIGS[s.i].max:-1,c:SIGU[s.i]}));
+ for(let py=GCY-GR;py<GCY+GR;py++){const y=(GCY-py-.5)/GR;
+  for(let pxx=GCX-GR;pxx<GCX+GR;pxx++){const x=(pxx+.5-GCX)/GR,rr=x*x+y*y;if(rr>1)continue;const z=Math.sqrt(1-rr);
+   const P=[camR[0]*x+camU[0]*y+camF[0]*z,camR[1]*x+camU[1]*y+camF[1]*z,camR[2]*x+camU[2]*y+camF[2]*z];
+   const la=Math.asin(clamp(P[2],-1,1))/D,lo=Math.atan2(P[1],P[0])/D;
+   const ti=clamp(Math.floor((90-la)*2),0,TH-1)*TW+((Math.floor((lo+180)*2)%TW)+TW)%TW;
+   let v=S[ti]*(.16+.95*Math.max(0,dot(P,Lw)));
+   const fd=dot(P,sV);let inC=fd>cosFP;
+   if(inC)v=v*1.2+.07;
+   const ci=clamp(Math.floor(90-la),0,179)*360+clamp(Math.floor(lo+180),0,359),ruled=shade&&!POS[ci];
+   const q=qz(v,pxx,py);let c=ruled?RPAL[q]:PAL[q];
+   if(inC&&((pxx+py)&1)&&(scanning||idle))c=mix32(c,CONE,scanning?.6:.3);
+   if(rings.length){const thr=.4/Math.max(z,.25);
+    for(const g of rings){const d=Math.acos(clamp(dot(P,g.v),-1,1))/D;if((g.a>0&&Math.abs(d-g.a)<thr)||(g.b>0&&Math.abs(d-g.b)<thr)){c=g.c;break}}}
+   gb[py*GW+pxx]=c}}
+ // scan markers: coloured ring around each scanned point
+ for(const s of scans){const[x,y,z]=proj(s.v);if(z<=.05)continue;ringAt(px,x,y,5,SIGU[s.i])}
+ // orbit path
+ const on=cross(sV,vV);
+ for(let k=0;k<180;k++){if(k%3)continue;const th=k*2*D,q=mul(add(mul(sV,Math.cos(th)),vV,Math.sin(th)),ALT);if(!visible(q))continue;const[x,y]=proj(q);px(x,y,u32([138,127,176]))}
+ // target marker
+ if(target){const tv=V(...target),[x,y,z]=proj(tv);if(z>0&&Math.floor(time*3)%2===0){for(let k=2;k<=4;k++){px(x+k,y,u32(HOT));px(x-k,y,u32(HOT));px(x,y+k,u32(HOT));px(x,y-k,u32(HOT))}}}
+ // rover beacon
+ if(st&&st.over){const[x,y,z]=proj(roverV);if(z>0){const b=Math.floor(time*4)%2;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)px(x+dx,y+dy,b?u32([255,255,255]):u32(HOT));ringAt(px,x,y,4+Math.floor(time*6)%4,u32(HOT))}}
+ // cone
+ const sp=mul(sV,ALT),[sx,sy]=proj(sp);
+ {const e1=nrm(cross(sV,Math.abs(sV[2])<.9?[0,0,1]:[1,0,0])),e2=cross(sV,e1),pts=[[sx,sy]];
+  for(let k=0;k<24;k++){const t=k/24*Math.PI*2,q=add(mul(sV,Math.cos(FP*D)),add(mul(e1,Math.cos(t)),e2,Math.sin(t)),Math.sin(FP*D)),[x,y,z]=proj(q);if(z>-.05)pts.push([x,y])}
+  if(pts.length>3){const h=hull(pts);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of h){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+   const str=scanning?.55:anim?.18:.32;
+   for(let y=Math.floor(y0);y<=y1;y++)for(let x=Math.floor(x0);x<=x1;x++){if((x+y)&1)continue;let ins=true;
+    for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length];if((b[0]-a[0])*(y+.5-a[1])-(b[1]-a[1])*(x+.5-a[0])<0){ins=false;break}}
+    if(ins&&x>=0&&y>=0&&x<GW&&y<GH)gb[y*GW+x]=mix32(gb[y*GW+x],CONE,str)}}}
+ // satellite
+ const bob=Math.round(Math.sin(time*2)*.6);
+ for(let r=0;r<SAT.length;r++)for(let c=0;c<SAT[r].length;c++){const ch=SAT[r][c];if(ch!=='.')px(sx-6+c,sy-2+r+bob,SATC[ch])}
+ gctx.putImageData(gimg,0,0);
+}
+
+/* ================= rendering: camera feed ================= */
+const cf=$('cf'),fctx=cf.getContext('2d'),FW=112,FK=12/FW*D;
+const fimg=fctx.createImageData(FW,FW),fb=new Uint32Array(fimg.data.buffer);let fcache=null,fkey='';
+const ROV=["...w.....","...w.KKK.","WWWWWWWW.","WSSSSSSW.",".o.o.o.o."];
+const ROVC={w:u32([220,220,230]),K:u32([255,255,255]),W:u32([236,228,218]),S:u32([90,96,120]),o:u32([30,28,36])};
+function feedLocal(p,g,up,right){const d=add(p,g,-dot(p,g));return[FW/2+dot(d,right)/FK,FW/2-dot(d,up)/FK]}
+function drawFeed(){
+ const g=sV,up=vV,right=cross(up,g),key=g.join()+up.join();
+ if(key!==fkey||!fcache){
+  fkey=key;fcache=new Uint32Array(FW*FW);
+  for(let y=0;y<FW;y++)for(let x=0;x<FW;x++){
+   const p=nrm(add(add(g,right,(x+.5-FW/2)*FK),up,(FW/2-y-.5)*FK)),la=Math.asin(clamp(p[2],-1,1))/D,lo=Math.atan2(p[1],p[0])/D;
+   let v=samp(la,lo);v=v*(1+micro(la,lo,4,.55,7)+.7*micro(la,lo,12,.5,31))+(vn(p[0]*700,p[1]*700,p[2]*700)-.5)*.09;
+   fcache[y*FW+x]=PAL[qz(clamp(v*1.05,0,1),x,y)]}
+ }
+ fb.set(fcache);
+ const travel=anim&&(anim.type==='travel'||anim.type==='reveal'),scanning=anim&&anim.type==='scan';
+ if(travel)for(let i=0;i<fb.length;i++){if(((i/FW)|0)&1)fb[i]=mix32(fb[i],[0,0,0],.35);if(Math.random()<.04)fb[i]=PAL[(Math.random()*NP)|0]}
+ const fp=(x,y,c)=>{x|=0;y|=0;if(x>=0&&y>=0&&x<FW&&y<FW)fb[y*FW+x]=c};
+ // apollo sites
+ for(const[n,la,lo]of SITES){const s=V(la,lo);if(dot(s,g)<Math.cos(9*D))continue;const[x,y]=feedLocal(s,g,up,right);fp(x,y,u32([255,255,255]));fp(x+1,y,u32([255,255,255]))}
+ // tracks
+ const last=scans[scans.length-1];
+ if(!anim&&last&&last.dir>=0&&ang(last.v,g)<.3){const[rx,ry]=feedLocal(roverV,g,up,right),dx=rx-FW/2,dy=ry-FW/2,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+  for(let t=4;t<80;t+=1){if(t%4===3)continue;const wob=Math.sin(t*.15)*1.5;fp(FW/2+ux*t-uy*(2+wob),FW/2+uy*t+ux*(2+wob),PAL[1]);fp(FW/2+ux*t+uy*(2-wob),FW/2+uy*t-ux*(2-wob),PAL[1])}}
+ // rover
+ if(st&&(st.over||(last&&last.i===0))&&ang(roverV,g)<8){const[rx,ry]=feedLocal(roverV,g,up,right);
+  const hot=u32(HOT);
+  for(let w=0;w<2;w++){const ph=((time*.8+w*.5)%1),pr=6+ph*16,n=Math.round(pr*5);
+   for(let k=0;k<n;k++){if(ph>.55&&k%2)continue;const t=k/n*Math.PI*2;fp(rx+Math.cos(t)*pr,ry+Math.sin(t)*pr,mix32(hot,[30,28,36],ph*.6))}}
+  for(let r=0;r<ROV.length;r++)for(let c=0;c<ROV[r].length;c++){const ch=ROV[r][c];if(ch!=='.')fp(rx-4+c,ry-3+r,ROVC[ch])}
+  if(Math.floor(time*3)%2)fp(rx-1,ry-4,hot)}
+ // scan sweep
+ if(scanning){const sy=Math.floor(anim.t/anim.dur*FW);for(let y=0;y<FW;y++)for(let x=0;x<FW;x++){if(y>sy)fb[y*FW+x]=mix32(fb[y*FW+x],[7,6,11],.55);else if(y===sy||y===sy-1)fb[y*FW+x]=mix32(fb[y*FW+x],CONE,.8)}}
+ // reticle and footprint
+ const rc=u32(CONE),R=FP/12*FW;
+ for(let k=0;k<64;k++){if(k%2)continue;const t=k/64*Math.PI*2;fp(FW/2+Math.cos(t)*R,FW/2+Math.sin(t)*R,rc)}
+ for(const[cx,cy,sx,sy]of[[6,6,1,1],[FW-7,6,-1,1],[6,FW-7,1,-1],[FW-7,FW-7,-1,-1]])for(let k=0;k<9;k++){fp(cx+sx*k,cy,rc);fp(cx,cy+sy*k,rc)}
+ fp(FW/2,FW/2,rc);fp(FW/2-2,FW/2,rc);fp(FW/2+2,FW/2,rc);fp(FW/2,FW/2-2,rc);fp(FW/2,FW/2+2,rc);
+ fctx.putImageData(fimg,0,0);
+ fctx.font='8px Silkscreen, monospace';fctx.textBaseline='top';
+ const[la,lo]=LL(g);
+ fctx.fillStyle='#07060bcc';fctx.fillRect(0,FW-11,FW,11);fctx.fillRect(0,0,44,11);
+ fctx.fillStyle='#dff0ff';fctx.fillText(fmtLL(la,lo),3,FW-10);fctx.fillText('CAM-1',3,1);
+ if(Math.floor(time*2)%2){fctx.fillStyle='#ff6b4a';fctx.fillRect(FW-20,3,4,4);fctx.fillText('REC',FW-15,1)}
+}
+
+/* ================= rendering: map ================= */
+const mp=$('mp'),mctx=mp.getContext('2d'),mcache=document.createElement('canvas');mcache.width=360;mcache.height=180;
+const mcx=mcache.getContext('2d'),mimg=mcx.createImageData(360,180),mb=new Uint32Array(mimg.data.buffer);
+function buildMap(){
+ const rings=scans.map(s=>({v:s.v,a:s.i?SIGS[s.i-1].max:-1,b:SIGS[s.i].max<900?SIGS[s.i].max:-1,c:SIGU[s.i]}));
+ for(let j=0;j<180;j++)for(let i=0;i<360;i++){const k=j*360+i;
+  let q=qz(clamp(S1[k]*1.08,0,1),i,j);if((j%30===0||i%30===0)&&((i+j)&1))q=Math.min(NP-1,q+1);
+  let c=shade&&!POS[k]?((i+j)%5===0?HATCH:RPAL[q]):PAL[q];
+  if((i===90||i===270)&&(j&2))c=u32([120,110,160]);
+  const v=[V1[k*3],V1[k*3+1],V1[k*3+2]];
+  for(const g of rings){const d=Math.acos(clamp(dot(v,g.v),-1,1))/D,e=Math.min(g.a>0?Math.abs(d-g.a):99,g.b>0?Math.abs(d-g.b):99);if(e<.75){c=g.c;break}if(e<1.4){c=OUT;break}}
+  mb[k]=c}
+ const mput=(x,y,c)=>{x=((x%360)+360)%360;if(y>=0&&y<180)mb[y*360+x]=c};
+ for(const s of scans)ringAt(mput,s.lo+180,90-s.la,4,SIGU[s.i]);
+ for(const[n,la,lo]of SITES){const i=Math.floor(lo+180),j=Math.floor(90-la);mb[j*360+i]=u32([255,255,255])}
+ mcx.putImageData(mimg,0,0);
+ if(labels&&mapOpen){mcx.font='8px Silkscreen, monospace';mcx.textAlign='center';mcx.textBaseline='middle';
+  for(const[n,la,lo]of LABELS){const x=lo+180,y=90-la;mcx.fillStyle='#07060b';mcx.fillText(n,x+1,y+1);mcx.fillStyle=n===n.toUpperCase()?'#e6ddd2':'#bfb5b3';mcx.fillText(n,x,y)}
+  mcx.fillStyle='#8a7fb0';mcx.textAlign='left';mcx.fillText('FAR SIDE',4,174);mcx.textAlign='right';mcx.fillText('FAR SIDE',356,174);mcx.textAlign='center';mcx.fillText('NEAR SIDE',180,174)}
+ mcx.font='8px Silkscreen, monospace';mcx.textAlign='left';mcx.textBaseline='middle';
+ scans.forEach((s,k)=>{const x=s.lo+180+7,y=90-s.la;mcx.fillStyle='#07060b';mcx.fillRect(x-1,y-5,mcx.measureText(String(k+1)).width+3,10);mcx.fillStyle='rgb('+SIGS[s.i].c+')';mcx.fillText(String(k+1),x,y)});
+ mapDirty=false;
+}
+function drawMap(){
+ if(mapDirty)buildMap();
+ mctx.drawImage(mcache,0,0);
+ const P=(la,lo)=>[Math.floor(lo+180),Math.floor(90-la)];
+ if(anim&&anim.type==='travel'){for(let k=0;k<=60;k++){const th=k/60*anim.a,q=add(mul(anim.s0,Math.cos(th)),cross(anim.n,anim.s0),Math.sin(th)),[la,lo]=LL(q),[x,y]=P(la,lo);if(k%2===0){mctx.fillStyle='#dff0ff';mctx.fillRect(x,y,1,1)}}}
+ if(st&&st.over&&st.hard){mctx.fillStyle='#ff6b4a';for(let t=0;t<st.used;t+=4){const[x,y]=P(...LL(roverAt(t)));mctx.fillRect(x,y,1,1)}}
+ if(st&&st.over){const[x,y]=P(...LL(roverV));mctx.fillStyle=Math.floor(time*4)%2?'#ffffff':'#ff6b4a';mctx.fillRect(x-2,y-2,5,5)}
+ if(target&&Math.floor(time*3)%2===0){const[x,y]=P(...target);mctx.fillStyle='#ff6b4a';mctx.fillRect(x-4,y,3,1);mctx.fillRect(x+2,y,3,1);mctx.fillRect(x,y-4,1,3);mctx.fillRect(x,y+2,1,3)}
+ if(hover){const[x,y]=P(...hover);mctx.fillStyle='#dff0ff88';mctx.fillRect(x,y-2,1,5);mctx.fillRect(x-2,y,5,1)}
+ const[la,lo]=LL(sV),[x,y]=P(la,lo);mctx.fillStyle='#07060b';mctx.fillRect(x-2,y-2,5,5);mctx.fillStyle='#e2b33c';mctx.fillRect(x-1,y-1,3,3);if(Math.floor(time*2)%2){mctx.fillStyle='#fff0a8';mctx.fillRect(x,y,1,1)}
+}
+
+/* ================= loop ================= */
+let last=0;
+function frame(ts){
+ const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+ if(ready&&st){
+  step(dt);updCam(dt);drawGlobe();drawFeed();drawMap();
+  const tr=anim&&(anim.type==='travel'||anim.type==='reveal');
+  $('warp').hidden=!tr;if(tr)$('warp').textContent=anim.type==='reveal'?'TIME WARP · REVEALING':'TIME WARP ×'+anim.warp;
+  const[la,lo]=LL(sV);$('locTag').textContent=nameAt(la,lo);
+  $('feedTxt').textContent=tr?'In transit…':anim?'Scanning 90 km circle…':scans.length&&ang(scans[scans.length-1].v,sV)<.3?resultLine(scans[scans.length-1]):'Camera online. Pick a target.';
+  if(anim)ui();
+  if(endT>0){endT-=dt;if(endT<=0){endT=0;ui();resultModal()}}
+ }
+ requestAnimationFrame(frame);
+}
+function resultLine(s){return s.i===0?'Rover found!':SIGS[s.i].label+': '+SIGS[s.i].range+(s.dir>=0?'. Tracks lead '+COMP[s.dir]+'.':'.')}
+
+/* ================= input ================= */
+function globePick(e){const r=gv.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*GW-GCX)/GR,y=(GCY-(e.clientY-r.top)/r.height*GH)/GR,rr=x*x+y*y;
+ if(rr>1||!camF)return null;const z=Math.sqrt(1-rr);return LL(add(add(mul(camR,x),camU,y),camF,z))}
+function mapPick(e){const r=mp.getBoundingClientRect();return[clamp(90-(e.clientY-r.top)/r.height*180,-89.9,89.9),clamp((e.clientX-r.left)/r.width*360-180,-179.9,179.9)]}
+gv.addEventListener('click',e=>{const p=globePick(e);if(p)select(...p)});
+gv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const p=globePick(e);hover=p;if(p&&!target)showInfo(...p,false)});
+const mini=$('mini');
+function openMap(o){mini.classList.toggle('open',o);mapOpen=o;mapDirty=true;if(!o)hover=null}
+mp.addEventListener('click',e=>{if(!mini.classList.contains('open')){openMap(true);return}select(...mapPick(e))});
+$('mClose').onclick=()=>openMap(false);
+mp.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!mini.classList.contains('open'))return;hover=mapPick(e);if(!target)showInfo(...hover,false)});
+for(const el of[gv,mp])el.addEventListener('pointerleave',()=>{hover=null;if(!target)ui()});
+$('bGo').onclick=fly;
+$('bQuit').onclick=()=>{if(st&&!st.over&&!anim){target=null;finish(2)}};
+$('bHelp').onclick=help;
+$('mDaily').onclick=()=>{if(!anim)loadMode('daily')};
+$('mPrac').onclick=()=>{if(!anim)loadMode('practice',st&&st.mode==='practice'&&!!st.over)};
+$('mHard').onclick=()=>{if(!anim)loadMode('hard',st&&st.mode==='hard'&&!!st.over)};
+$('tLab').onchange=e=>{labels=e.target.checked;mapDirty=true};
+$('tShade').onchange=e=>{shade=e.target.checked;mapDirty=true};
+addEventListener('keydown',e=>{if(e.key==='Enter'&&$('modal').hidden&&target&&!anim){e.preventDefault();fly()}if(e.key==='Escape'){if(!$('modal').hidden){if(st&&st.briefed)closeModal()}else openMap(false)}});
+$('modal').addEventListener('click',e=>{if(e.target===$('modal')&&st&&st.briefed)closeModal()});
+
+/* ================= boot ================= */
+$('bat').innerHTML='<i></i>'.repeat(20);
+$('mLeg').innerHTML=SIGS.slice(1).map(s=>`<span><i class="sq" style="background:rgb(${s.c})"></i>${s.label.replace(' signal','')} ${s.range}</span>`).join('');
+function boot(data){
+ requestAnimationFrame(frame);
+ setTimeout(()=>{
+  buildMoon();
+  const s=data&&data.st;
+  if(s&&s.v===1&&s.rover){st=s;derive();tabs(s.mode);if(st.over)endT=.01;else if(!st.briefed)brief()}
+  else{let m='daily';try{m=localStorage.getItem('lostrover:mode')||'daily'}catch(e){}loadMode(['practice','hard'].includes(m)?m:'daily')}
+  $('loading').hidden=true;ready=true;
+  document.fonts?.load('8px Silkscreen, monospace').then(()=>{mapDirty=true});
+ },30);
+}
+window.claude?.hot?.snapshot(()=>({st}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
